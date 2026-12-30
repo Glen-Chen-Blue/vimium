@@ -120,8 +120,13 @@ hooks = {
   addEventListener (this: EventTarget, type: string
       , listener: EventListenerOrEventListenerObject): void {
     let a = this, args = arguments
+    if (type === "unload") {
+      const fp = (doc0 as { featurePolicy?: { allowsFeature?: (name: string) => boolean } }).featurePolicy
+      if (fp && fp.allowsFeature && !fp.allowsFeature("unload")) { return }
+    }
     const ret = args.length === 4 && type === GlobalConsts.MarkAcrossJSWorlds ? checkIsNotVerifier(args[3])
-        : (typeof type === "string" && type < "DOMSv" && (type > "DOMCi" ? type > "DOMNo" : type > "DOMCh")
+        : (typeof type === "string" && (type === "unload"
+             || type < "DOMSv" && (type > "DOMCi" ? type > "DOMNo" : type > "DOMCh"))
            ? (tryEval && tryEval(), evaledApply) : apply)(_listen, a, args)
     if (type === "click" || type === "mousedown" || type === "pointerdown" || type === "dblclick"
         ? listener && a instanceof ElCls && a.localName !== "a" && a !== toRegister[toRegister.length - 1]

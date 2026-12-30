@@ -87,6 +87,7 @@ export const runtimeConnect = (function (this: void, extraFlags?: number): void 
   connect = (OnFirefox ? runtime_ff! : api.runtime).connect
   port_ = (injector ? connect(injector.id, data) : connect(data)) as ContentNS.Port
   port_.onDisconnect.addListener((): void => {
+    void (OnChrome && chrome.runtime.lastError)
     port_ = null
     fgCache ? 0 : OnChrome && timeout_ === interval_ ? safeDestroy() : timeout_((): void => {
       try { port_ || !isAlive_ || runtimeConnect() } catch { safeDestroy() }

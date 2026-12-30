@@ -185,6 +185,7 @@ const _debugReleasedPort = function (this: Port, req: any): void | 1 {
 
 const onDisconnect = (port: Frames.Port): void => {
   const sender = port.s, tabId = sender.tabId_, ref = framesForTab_.get(tabId)
+  runtimeError_()
   port === cPort && (sender.flags_ |= Frames.Flags.ResReleased
       , Build.NDEBUG && Build.Mangle || ((port.postMessage as any) = _debugReleasedPort))
   if (!ref) { return }
