@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Timer Done!</title>
+<meta name="color-scheme" content="light dark">
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1f2328;
+    --muted: #59636e;
+    --accent: #e53935;
+    --accent-soft: rgba(229, 57, 53, 0.14);
+    --btn-primary: #1a73e8;
+    --btn-primary-hover: #1557b0;
+    --btn-secondary-bg: #eef1f5;
+    --btn-secondary-hover: #dfe5ec;
+    --btn-secondary-fg: #1f2328;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1e24;
+      --fg: #f0f3f6;
+      --muted: #9aa4b2;
+      --accent: #ff6b6b;
+      --accent-soft: rgba(255, 107, 107, 0.18);
+      --btn-primary: #4c8df6;
+      --btn-primary-hover: #3b7de8;
+      --btn-secondary-bg: #2c303a;
+      --btn-secondary-hover: #393f4c;
+      --btn-secondary-fg: #f0f3f6;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    overflow: hidden;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 22px 24px;
+    text-align: center;
+    border-top: 5px solid var(--accent);
+  }
+  .ring {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .ring svg {
+    width: 30px;
+    height: 30px;
+    fill: var(--accent);
+    animation: shake 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 var(--accent-soft); }
+    50% { transform: scale(1.06); box-shadow: 0 0 0 12px transparent; }
+  }
+  @keyframes shake {
+    0%, 100% { transform: rotate(0deg); }
+    15% { transform: rotate(-14deg); }
+    30% { transform: rotate(14deg); }
+    45% { transform: rotate(-10deg); }
+    60% { transform: rotate(10deg); }
+    75% { transform: rotate(0deg); }
+  }
+  .badge {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .name {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.25;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-bottom: 6px;
+  }
+  .meta {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+  .actions {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    justify-content: center;
+  }
+  button {
+    flex: 1;
+    max-width: 170px;
+    height: 38px;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  #restart {
+    background: var(--btn-primary);
+    color: #fff;
+  }
+  #restart:hover { background: var(--btn-primary-hover); }
+  #dismiss {
+    background: var(--btn-secondary-bg);
+    color: var(--btn-secondary-fg);
+  }
+  #dismiss:hover { background: var(--btn-secondary-hover); }
+  .hint {
+    font-weight: 400;
+    opacity: 0.75;
+    font-size: 12px;
+    margin-left: 4px;
+  }
+</style>
+</head>
+<body>
+  <div class="ring" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg>
+  </div>
+  <div class="badge">Timer Done · 時間到</div>
+  <div class="name" id="name">Timer</div>
+  <div class="meta" id="meta">Countdown finished</div>
+  <div class="actions">
+    <button id="restart" type="button">Restart<span class="hint">(Enter)</span></button>
+    <button id="dismiss" type="button">Dismiss<span class="hint">(Esc)</span></button>
+  </div>
+  <script src="timer_done.js"></script>
+</body>
+</html>

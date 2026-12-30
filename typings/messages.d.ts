@@ -90,7 +90,7 @@ declare const enum kBgReq {
   START = 0,
   init = START, reset, injectorRun, url, msg, eval,
   settingsUpdate, focusFrame, exitGrab, keyFSM, execute,
-  showHUD, count, queryForRunKey, suppressForAWhile, refreshPort,
+  showHUD, count, queryForRunKey, suppressForAWhile, refreshPort, mediaSpeed, timerDone,
   COMMON_OMNI_MIN = 42, // there're also injectorRun and showHUD
   omni_init = COMMON_OMNI_MIN, omni_omni, omni_parsed, omni_returnFocus,
   omni_toggleStyle, omni_updateOptions, omni_refresh, omni_runTeeTask,
@@ -107,7 +107,7 @@ declare const enum kFgReq {
   framesGoBack, i18n, cssLearnt, visualMode, respondForRunKey,
   downloadLink, wait, optionToggled, keyFromOmni, pages,
   showUrl, omniCopy, omniCopied, didLocalMarkTask, recheckTee,
-  afterTee, _deleted1, syncStatus, focusCurTab, END,
+  afterTee, _deleted1, syncStatus, focusCurTab, tabGroup, timerAction, END,
   msg = 90, teeRes = 92, inject = 99,
   command = "command", id = "id", shortcut = "shortcut", focus = "focus", tip = "tip",
 }
@@ -175,6 +175,8 @@ interface BgReq {
   [kBgReq.queryForRunKey]: { n: number; c: CurrentEnvCache }
   [kBgReq.suppressForAWhile]: { /** timeout */ t: number }
   [kBgReq.refreshPort]: {}
+  [kBgReq.mediaSpeed]: { /** playbackRate */ s: number }
+  [kBgReq.timerDone]: { /** name */ n: string; /** durText */ d: string; /** durationSec */ s: number; /** noteId */ i: string }
 }
 
 interface BgVomnibarSpecialReq {
@@ -214,7 +216,7 @@ interface FullBgReq extends BgReq, BgVomnibarSpecialReq {}
 
 declare const enum kTeeTask {
   CopyImage = 1, ShowImage = 2, Paste = 3, Download = 4, Copy = 5, DrawAndCopy = 9,
-  updateMedia = 10,
+  updateMedia = 10, Beep = 11,
 }
 interface BaseTeeTask {
   /** task enum */ t: kTeeTask
@@ -230,6 +232,7 @@ interface TeeTasks {
   [kTeeTask.Download]: { s: ImageToCopy, d: null }
   [kTeeTask.DrawAndCopy]: { s: ImageToCopy, d: Blob }
   [kTeeTask.updateMedia]: { s: string[], d: null }
+  [kTeeTask.Beep]: { s: number, d: null }
 }
 
 declare const enum kBgCmd {
@@ -246,7 +249,7 @@ declare const enum kBgCmd {
   reloadTab, removeRightTab, removeTab, removeTabsR, reopenTab, restoreTab, runKey,
   searchInAnother, sendToExtension, showHUD,
   toggleCS, toggleMuteTab, togglePinTab, toggleTabUrl, toggleVomnibarStyle, toggleZoom,
-  visitPreviousTab, closeDownloadBar, reset, openBookmark, toggleWindow,
+  visitPreviousTab, closeDownloadBar, reset, openBookmark, toggleWindow, tabGroupAction, setMediaSpeed,
   END, ENDS = "END",
 }
 
@@ -721,9 +724,9 @@ interface FgReq {
     /** confirmation-response: 0=fail, 1=cancel, 2=force1, 3=confirm */ r: 0 | 1 | 2 | 3
   } | { i: 0 }
   [kFgReq.removeSug]: {
-    /** type */ t: "tab" | "history";
-    /** sessionId / tabId */ s?: CompletersNS.SessionId | null
-    /** url */ u: string
+    /** type */ t: "tab" | "history" | "group" | "timer" | "activeTimer";
+    /** sessionId / tabId / groupId / timerId */ s?: CompletersNS.SessionId | null
+    /** url / group title / timer name */ u: string
   } | { t: "e" }
   [kFgReq.openImage]: {
     /** file */ f: string | null;
@@ -782,6 +785,16 @@ interface FgReq {
     ]
   }
   [kFgReq.focusCurTab]: {}
+  [kFgReq.tabGroup]: {
+    /** groupId: >= 0 move into group, -1 ungroup, -2 create new group */ g: number
+    /** group title (new group name or existing group label for HUD) */ t?: string
+  }
+  [kFgReq.timerAction]: {
+    /** action: start | toggle | restart | dismiss */ a: "start" | "toggle" | "restart" | "dismiss"
+    /** timerId, presetId, or noteId */ i?: string
+    /** raw query or timer name */ t?: string
+    /** durationSec */ d?: number
+  }
 }
 
 interface TeeReq {

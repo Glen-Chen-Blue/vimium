@@ -610,33 +610,36 @@ const logError_ = function (): void {
 
 const AsC_ = (i: kCName): kCName => i
 const defaultKeyMappings_: string =
-   "? "    +AsC_("showHelp")            +" <a-c> "  +AsC_("previousTab")     +" <a-s-c> "+AsC_("nextTab")             +
-  " d "    +AsC_("scrollPageDown")      +" <c-e> "  +AsC_("scrollDown")      +" f "      +AsC_("LinkHints.activate")  +
-  " <f1> " +AsC_("simBackspace")        +" <s-f1> " +AsC_("switchFocus")     +" <f2> "   +AsC_("switchFocus")         +
-  " <f8> " +AsC_("enterVisualMode")     +" G "      +AsC_("scrollToBottom")  +" gf "     +AsC_("nextFrame")           +
-  " gg "   +AsC_("scrollToTop")         +" gi "     +AsC_("focusInput")      +" gn "     +AsC_("toggleVomnibarStyle") +
-  " gs "   +AsC_("toggleViewSource")    +" gt "     +AsC_("nextTab")         +" gu "     +AsC_("goUp")                +
-  " gF "   +AsC_("mainFrame")           +" gT "     +AsC_("previousTab")     +" gU "     +AsC_("goToRoot")            +
+   "? "    +AsC_("showHelp")            +
+  " d "    +AsC_("scrollPageDown")      +" f "      +AsC_("LinkHints.activate")  +
+  " G "    +AsC_("scrollToBottom")      +" gf "     +AsC_("nextFrame")           +
+  " gg "   +AsC_("scrollToTop")         +" gi "     +AsC_("focusInput")          +
+  " gt "   +AsC_("Vomnibar.activateTimers")+" gu "  +AsC_("goUp")                +
+  " gF "   +AsC_("mainFrame")           +" gT "     +AsC_("Vomnibar.activateActiveTimers")+" gU "+AsC_("goToRoot")      +
   " g0 "   +AsC_("firstTab")            +" g$ "     +AsC_("lastTab")         +" h "      +AsC_("scrollLeft")          +
   " H "    +AsC_("goBack")              +" i "      +AsC_("enterInsertMode") +" j "      +AsC_("scrollDown")          +
   " J "    +AsC_("previousTab")         +" K "      +AsC_("nextTab")         +" k "      +AsC_("scrollUp")            +
   " l "    +AsC_("scrollRight")         +" L "      +AsC_("goForward")       +" <a-m> "  +AsC_("toggleMuteTab")       +
-  " N "    +AsC_("performBackwardsFind")+" n "      +AsC_("performFind")     +" <a-n> "  +AsC_("performAnotherFind")  +
+  " N "    +AsC_("performBackwardsFind")+" n "      +AsC_("performFind")     +
   " o "    +AsC_("Vomnibar.activate")   +" <a-p> "  +AsC_("togglePinTab")    +" r "      +AsC_("reload")              +
-  " R "    +AsC_("reloadGivenTab")      +" <a-r> "  +AsC_("reloadTab")       +" <a-s-r> "+AsC_("reopenTab")           +
-  " t "    +AsC_("createTab")           +" <a-t> "  +AsC_("createTab")       +" u "      +AsC_("scrollPageUp")        +
-  " V "    +AsC_("enterVisualLineMode") +" v "      +AsC_("enterVisualMode") +" <a-v> "  +AsC_("nextTab")             +
+  " R "    +AsC_("reloadSameDomainTabs")+
+  " t "    +AsC_("createTab")           +" u "      +AsC_("scrollPageUp")    +
+  " V "    +AsC_("enterVisualLineMode") +" v "      +AsC_("enterVisualMode") +
   " W "    +AsC_("moveTabToNextWindow") +" x "      +AsC_("removeTab")       +" X "      +AsC_("restoreTab")          +
-  " yt "   +AsC_("duplicateTab")        +" yy "     +AsC_("copyCurrentUrl")  +" <c-y> "  +AsC_("scrollUp")            +
-  " zH "   +AsC_("scrollToLeft")        +" zL "     +AsC_("scrollToRight")   +" / "      +AsC_("enterFindMode")       +
-  " ` "    +AsC_("Marks.activate")      +" ^ "      +AsC_("visitPreviousTab")+" [[ "     +AsC_("goPrevious")          +
-  " ]] "   +AsC_("goNext")              +" << "     +AsC_("moveTabLeft")     +" >> "     +AsC_("moveTabRight")        +
+  " yt "   +AsC_("duplicateTab")        +" yy "     +AsC_("copyCurrentUrl")  +
+  " / "    +AsC_("enterFindMode")       +
+  " ` "    +AsC_("Marks.activate")      +" ^ "      +AsC_("visitPreviousTab")+" [ "      +AsC_("decreaseVideoSpeed")  +
+  " ] "    +AsC_("increaseVideoSpeed")  +" a "      +AsC_("resetVideoSpeed") +" << "     +AsC_("moveTabLeft")         +
+  " >> "   +AsC_("moveTabRight")        +
   " b "    +AsC_("Vomnibar.activateBookmarks")             + " ge "    + AsC_("Vomnibar.activateUrl")                 +
   " gE "   +AsC_("Vomnibar.activateUrlInNewTab")           + " m "     + AsC_("Marks.activateCreate")                 +
   " p "    +AsC_("openCopiedUrlInCurrentTab")              + " yf "    + AsC_("LinkHints.activateCopyLinkUrl")        +
   " B "    +AsC_("Vomnibar.activateBookmarksInNewTab")     + " F "     + AsC_("LinkHints.activateOpenInNewTab")       +
   " O "    +AsC_("Vomnibar.activateInNewTab")              + " P "     + AsC_("openCopiedUrlInNewTab")                +
   " T "    +AsC_("Vomnibar.activateTabs")                  + " <a-f> " + AsC_("LinkHints.activateWithQueue")          +
+  " <c-g> "+AsC_("Vomnibar.activateTabGroups")             +
+  " gC "   +AsC_("toggleTabGroupCollapse")                 + " gO "    + AsC_("focusTabGroup")                         +
+  " gX "   +AsC_("closeTabGroup")                          + " gW "    + AsC_("moveTabGroupToNewWindow")               +
   " yv "   +AsC_("LinkHints.activateSelect")               + " yi "    + AsC_("LinkHints.activateCopyImage")          +
   (Build.NDEBUG ? "" : ` <a-s-f12> ${AsC_("debugBackground")} <s-f12> ${CNameLiterals.focusOptions}`)
 
@@ -704,6 +707,13 @@ export const availableCommands_: { readonly [key in kCName]: CommandsNS.Descript
   "Vomnibar.activateHistoryInNewTab": [ kBgCmd.showVomnibar, kCxt.bg, 1, { mode: "history", newtab: 1 } ],
   "Vomnibar.activateInNewTab": [ kBgCmd.showVomnibar, kCxt.bg, 0, { newtab: 1 } ],
   "Vomnibar.activateTabs": [ kBgCmd.showVomnibar, kCxt.bg, 1, { mode: "tab", newtab: 1 } ],
+  "Vomnibar.activateTabGroups": [ kBgCmd.showVomnibar, kCxt.bg, 1, { mode: "group" } ],
+  "Vomnibar.activateTimers": [ kBgCmd.showVomnibar, kCxt.bg, 1, { mode: "timer" } ],
+  "Vomnibar.activateActiveTimers": [ kBgCmd.showVomnibar, kCxt.bg, 1, { mode: "activeTimer" } ],
+  decreaseVideoSpeed: [ kBgCmd.setMediaSpeed, kCxt.bg, 0, { delta: -0.5, min: 0.5, max: 16 } ],
+  increaseVideoSpeed: [ kBgCmd.setMediaSpeed, kCxt.bg, 0, { delta: 0.5, min: 0.5, max: 16 } ],
+  resetVideoSpeed: [ kBgCmd.setMediaSpeed, kCxt.bg, 1, { reset: true, speed: 1 } ],
+  setMediaSpeed: [ kBgCmd.setMediaSpeed, kCxt.bg, 0 ],
   "Vomnibar.activateTabSelection": [ kBgCmd.showVomnibar, kCxt.bg, 1, { mode: "tab", newtab: 1 } ],
   "Vomnibar.activateUrl": [ kBgCmd.showVomnibar, kCxt.bg, 0, { url: true } ],
   "Vomnibar.activateUrlInNewTab": [ kBgCmd.showVomnibar, kCxt.bg, 0, { url: true, newtab: 1 } ],
@@ -759,6 +769,10 @@ export const availableCommands_: { readonly [key in kCName]: CommandsNS.Descript
   joinTabs: [ kBgCmd.joinTabs, kCxt.bg, 0 ],
   lastTab: [ kBgCmd.goToTab, kCxt.bg, 0, { $count: -1, absolute: true } ],
   mainFrame: [ kBgCmd.mainFrame, kCxt.bg, 1 ],
+  closeTabGroup: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "close" } ],
+  focusTabGroup: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "focus" } ],
+  moveTabGroupToNewWindow: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "moveToNewWindow" } ],
+  toggleTabGroupCollapse: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "toggleCollapse" } ],
   moveTabLeft: [ kBgCmd.moveTab, kCxt.bg, 0, { $count: -1 } ],
   moveTabRight: [ kBgCmd.moveTab, kCxt.bg, 0 ],
   moveTabToIncognito: [ kBgCmd.moveTabToNewWindow, kCxt.bg, 1, { incognito: true } ],
@@ -780,6 +794,7 @@ export const availableCommands_: { readonly [key in kCName]: CommandsNS.Descript
   quickNext: [ kBgCmd.goToTab, kCxt.bg, 0 ],
   reload: [ kFgCmd.framesGoBack, kCxt.fg, 0, { r: 1 } ],
   reloadGivenTab: [ kBgCmd.reloadTab, kCxt.bg, 0, { single: true } ],
+  reloadSameDomainTabs: [ kBgCmd.reloadTab, kCxt.bg, 1, { all: true, acrossWindows: true, filter: "host" } ],
   reloadTab: [ kBgCmd.reloadTab, kCxt.bg, /** 20 in tab_commands.ts */ 0 ],
   removeRightTab: [ kBgCmd.removeRightTab, kCxt.bg, 0 ],
   removeTab: [ kBgCmd.removeTab, kCxt.bg, /** 20 in tab_commands.ts */ 0 ],

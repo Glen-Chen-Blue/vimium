@@ -169,14 +169,14 @@ declare namespace chrome.tabGroups {
   interface TabGroup {
     id: number
     collapsed: boolean
-    color: "grey" | "blue" | "red"
+    color: "grey" | "blue" | "red" | "yellow" | "green" | "pink" | "purple" | "cyan" | "orange"
     title?: string
     windowId: number
   }
   export function update (groupId: number, properties: PartialOf<TabGroup, "collapsed" | "color" | "title">
       ): Promise<TabGroup | undefined>
   export function query (queryInfo: PartialOf<TabGroup, "collapsed" | "color" | "title" | "windowId">
-      ): Promise<TabGroup | undefined>
+      ): Promise<TabGroup[]>
   export function move (groupId: number, prop: {index: number, windowId?: number}, callback: (_: unknown) => void): void
 }
 
@@ -251,14 +251,32 @@ declare namespace chrome.runtime {
 }
 
 declare namespace chrome.offscreen {
-  export type kReason = "CLIPBOARD" | "MATCH_MEDIA" | "BLOBS"
+  export type kReason = "CLIPBOARD" | "MATCH_MEDIA" | "BLOBS" | "AUDIO_PLAYBACK"
   export const Reason: {
     BLOBS: "BLOBS",
     CLIPBOARD: "CLIPBOARD",
     MATCH_MEDIA?: "MATCH_MEDIA",
+    AUDIO_PLAYBACK?: "AUDIO_PLAYBACK",
   }
   export function createDocument(args: { reasons: kReason[], url: string, justification: string }, cb: () => void): void
   export function closeDocument(callback: (_fake: FakeArg) => void): void
+}
+
+declare namespace chrome.alarms {
+  export interface Alarm {
+    name: string
+    scheduledTime: number
+    periodInMinutes?: number
+  }
+  export interface AlarmCreateInfo {
+    when?: number
+    delayInMinutes?: number
+    periodInMinutes?: number
+  }
+  export function create(name: string, alarmInfo: AlarmCreateInfo): Promise<void> | void
+  export function clear(name: string, callback?: (wasCleared: boolean) => void): Promise<boolean> | void
+  export function getAll(callback?: (alarms: Alarm[]) => void): Promise<Alarm[]> | void
+  export const onAlarm: chrome.events.Event<(alarm: Alarm) => void>
 }
 
 declare module chrome.downloads {

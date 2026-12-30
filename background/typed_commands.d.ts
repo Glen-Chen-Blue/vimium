@@ -118,7 +118,8 @@ interface BgCmdOptions {
     /** value for .mask */ value: string
   } & Ensure<OpenPageUrlOptions, keyof OpenPageUrlOptions>
     & /** for .replace, ReuseType.reuse and JS URLs */ Req.FallbackOptions
-  [kBgCmd.reloadTab]: { hard: boolean; single: boolean } & LimitedRangeOptions & TabFilterOptions
+  [kBgCmd.reloadTab]: { hard: boolean; single: boolean; all?: boolean; acrossWindows?: boolean }
+      & LimitedRangeOptions & TabFilterOptions
   [kBgCmd.removeRightTab]: LimitedRangeOptions & TabFilterOptions & Req.FallbackOptions
   [kBgCmd.removeTab]: LimitedRangeOptions & {
     highlighted: boolean | "no-current"
@@ -176,6 +177,16 @@ interface BgCmdOptions {
     target: "current" | "last" | "all" | "others" | "other"
     states: ("normal" | "minimized" | "maximized" | "fullscreen" | "current" | "keep" | "")[] | string
   }
+  [kBgCmd.tabGroupAction]: {
+    action: "toggleCollapse" | "focus" | "close" | "moveToNewWindow"
+  }
+  [kBgCmd.setMediaSpeed]: {
+    delta?: number
+    speed?: number
+    min?: number
+    max?: number
+    reset?: boolean
+  }
 }
 
 interface BgCmdInfoMap {
@@ -193,6 +204,7 @@ interface BgCmdInfoMap {
   [kBgCmd.togglePinTab]: kCmdInfo.CurShownTabsIfRepeat
   [kBgCmd.toggleTabUrl]: kCmdInfo.ActiveTab
   [kBgCmd.toggleVomnibarStyle]: kCmdInfo.ActiveTab
+  [kBgCmd.tabGroupAction]: kCmdInfo.ActiveTab
 }
 
 type UnknownValue = "42" | -0 | false | { fake: 42 } | undefined | null
@@ -379,6 +391,9 @@ interface CmdNameIds {
   "Vomnibar.activateHistoryInNewTab": kBgCmd.showVomnibar
   "Vomnibar.activateInNewTab": kBgCmd.showVomnibar
   "Vomnibar.activateTabs": kBgCmd.showVomnibar
+  "Vomnibar.activateTabGroups": kBgCmd.showVomnibar
+  "Vomnibar.activateTimers": kBgCmd.showVomnibar
+  "Vomnibar.activateActiveTimers": kBgCmd.showVomnibar
   "Vomnibar.activateTabSelection": kBgCmd.showVomnibar
   "Vomnibar.activateUrl": kBgCmd.showVomnibar
   "Vomnibar.activateUrlInNewTab": kBgCmd.showVomnibar
@@ -447,6 +462,7 @@ interface CmdNameIds {
   quickNext: kBgCmd.goToTab
   reload: kFgCmd.framesGoBack
   reloadGivenTab: kBgCmd.reloadTab
+  reloadSameDomainTabs: kBgCmd.reloadTab
   reloadTab: kBgCmd.reloadTab
   removeRightTab: kBgCmd.removeRightTab
   removeTab: kBgCmd.removeTab
@@ -496,6 +512,14 @@ interface CmdNameIds {
   toggleViewSource: kBgCmd.toggleTabUrl
   toggleVomnibarStyle: kBgCmd.toggleVomnibarStyle
   toggleWindow: kBgCmd.toggleWindow
+  toggleTabGroupCollapse: kBgCmd.tabGroupAction
+  focusTabGroup: kBgCmd.tabGroupAction
+  closeTabGroup: kBgCmd.tabGroupAction
+  moveTabGroupToNewWindow: kBgCmd.tabGroupAction
+  decreaseVideoSpeed: kBgCmd.setMediaSpeed
+  increaseVideoSpeed: kBgCmd.setMediaSpeed
+  resetVideoSpeed: kBgCmd.setMediaSpeed
+  setMediaSpeed: kBgCmd.setMediaSpeed
   visitPreviousTab: kBgCmd.visitPreviousTab
   wait: kBgCmd.blank
   zoom: kBgCmd.toggleZoom

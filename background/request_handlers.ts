@@ -7,7 +7,7 @@ import {
 import * as BgUtils_ from "./utils"
 import {
   tabsUpdate, runtimeError_, selectTab, selectWnd, browserSessions_, browserWebNav_, downloadFile, import2, Q_,
-  getCurTab, getGroupId, Tabs_, tabsGet, selectWndIfNeed
+  getCurTab, getGroupId, Tabs_, tabsGet, selectWndIfNeed, browser_
 } from "./browser"
 import { convertToUrl_ } from "./normalize_urls"
 import { findUrlEndingWithPunctuation_, parseSearchUrl_, parseUpperUrl_ } from "./parse_urls"
@@ -18,6 +18,10 @@ import {
 } from "./ports"
 import { exclusionListening_, getExcluded_ } from "./exclusions"
 import { setMediaState_ } from "./ui_css"
+import {
+  getTimersState_, startTimer_, toggleActiveTimer_, cancelActiveTimer_, deleteTimerPreset_, parseTimerInput_,
+  clearTimerNotification_
+} from "./timers"
 import { contentI18n_, extTrans_, i18nReadyExt_, loadContentI18n_, transPart_, trans_ } from "./i18n"
 import { keyRe_, makeCommand_ } from "./key_mappings"
 import {
@@ -504,7 +508,32 @@ set_reqH_([
       })
     }
     set_cPort(findCPort(port)!)
-    if (type === "tab" && curTabId_ === sId) {
+    if (type === "timer") {
+      if (typeof sId === "string" && sId) {
+        void deleteTimerPreset_(sId)
+      } else {
+        showHUD(trans_("cannotDelSug"))
+      }
+    } else if (type === "activeTimer") {
+      if (typeof sId === "string" && sId) {
+        void cancelActiveTimer_(sId)
+      } else {
+        showHUD(trans_("cannotDelSug"))
+      }
+    } else if (type === "group") {
+      if (OnChrome && browser_.tabGroups && typeof sId === "number" && sId >= 0) {
+        void Q_(Tabs_.query, {}).then((tabs): void => {
+          const tabIds = (tabs || []).filter(t => getGroupId(t) === sId).map(t => t.id)
+          if (!tabIds.length) { showHUD("Group is already empty"); return }
+          Tabs_.ungroup(tabIds, (): void => {
+            const err = runtimeError_()
+            showHUD(err ? "Failed to dissolve group" : `Dissolved group "${url || "(Untitled)"}"`)
+          })
+        })
+      } else {
+        showHUD(trans_("cannotDelSug"))
+      }
+    } else if (type === "tab" && curTabId_ === sId) {
       showHUD(trans_("notRemoveCur"))
     } else if (type !== "session") {
       Completion_.removeSug_(type === "tab" ? sId as number : url, type, cb)
@@ -675,6 +704,85 @@ set_reqH_([
         clearInterval(timer)
       }
     }, 17)
+  },
+  /** kFgReq.tabGroup: */ (req: FgReq[kFgReq.tabGroup], port: Port): void => {
+    set_cPort(findCPort(port)!)
+    if (!OnChrome || !browser_.tabGroups) {
+      showHUD("Tab groups are not supported")
+      return
+    }
+    const doAction = (tab: Tab): void => {
+      if (!tab || tab.id < 0) { return }
+      const g = req.g
+      if (g === -1) {
+        Tabs_.ungroup(tab.id, (): void => {
+          const err = runtimeError_()
+          showHUD(err ? "Failed to ungroup tab" : "Removed tab from group")
+        })
+      } else if (tab.pinned) {
+        showHUD("Pinned tabs cannot be grouped")
+      } else if (g === -2) {
+        const title = (req.t || "").trim()
+        void Tabs_.group({ tabIds: tab.id, createProperties: { windowId: tab.windowId } }).then((newGroupId): void => {
+          if (title) {
+            void browser_.tabGroups.update(newGroupId, { title }).then((): void => {
+              showHUD(`Created group "${title}"`)
+            }, (): void => { showHUD(`Created group "${title}"`) })
+          } else {
+            showHUD("Created new tab group")
+          }
+        }, (): void => { showHUD("Failed to create tab group") })
+      } else {
+        void Tabs_.group({ tabIds: tab.id, groupId: g }).then((): void => {
+          const label = req.t ? `"${req.t}"` : `#${g}`
+          showHUD(`Moved tab to group ${label}`)
+        }, (): void => { showHUD("Failed to move tab to group") })
+      }
+    }
+    const tabId = port && port.s.tabId_ >= 0 ? port.s.tabId_ : curTabId_
+    if (tabId >= 0) {
+      tabsGet(tabId, (tab): void => {
+        if (tab) { doAction(tab) }
+        else { getCurTab((tabs): void => { tabs && tabs[0] && doAction(tabs[0]) }) }
+        return runtimeError_()
+      })
+    } else {
+      getCurTab((tabs): void => { tabs && tabs[0] && doAction(tabs[0]) })
+    }
+  },
+  /** kFgReq.timerAction: */ (req: FgReq[kFgReq.timerAction], port: Port): void => {
+    set_cPort(findCPort(port)!)
+    if (req.a === "dismiss") {
+      req.i && clearTimerNotification_(req.i)
+    } else if (req.a === "restart") {
+      req.i && clearTimerNotification_(req.i)
+      if (req.t && typeof req.d === "number" && req.d > 0) {
+        void startTimer_(req.t, req.d)
+      }
+    } else if (req.a === "toggle") {
+      if (req.i) {
+        void toggleActiveTimer_(req.i)
+      }
+    } else if (req.a === "start") {
+      if (req.i) {
+        void getTimersState_().then((state): void => {
+          const preset = state.presets.find(p => p.id === req.i)
+          if (preset) {
+            void startTimer_(preset.name, preset.durationSec)
+          } else {
+            const parsed = parseTimerInput_(req.t || "")
+            parsed ? void startTimer_(parsed.name, parsed.durationSec) : showHUD("Invalid timer duration")
+          }
+        })
+      } else {
+        const parsed = parseTimerInput_(req.t || "")
+        if (parsed) {
+          void startTimer_(parsed.name, parsed.durationSec)
+        } else {
+          showHUD("Invalid timer format (try e.g. 25m Focus)")
+        }
+      }
+    }
   }
 ])
 

@@ -81,6 +81,36 @@
             onFinish(obj as any)
           }
           return
+        case kTeeTask.Beep:
+          try {
+            const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext
+            if (Ctx) {
+              const ctx = new Ctx()
+              if (ctx.state === "suspended") { void ctx.resume() }
+              const now = ctx.currentTime
+              const freqs = [880, 1108.73, 1318.51, 1760]
+              for (let r = 0; r < 2; r++) {
+                const base = now + r * 1.15
+                for (let i = 0; i < freqs.length; i++) {
+                  const osc = ctx.createOscillator()
+                  const gain = ctx.createGain()
+                  osc.type = "triangle"
+                  osc.frequency.setValueAtTime(freqs[i], base + i * 0.12)
+                  gain.gain.setValueAtTime(0.001, base + i * 0.12)
+                  gain.gain.exponentialRampToValueAtTime(0.32, base + i * 0.12 + 0.02)
+                  gain.gain.exponentialRampToValueAtTime(0.001, base + i * 0.12 + 0.45)
+                  osc.connect(gain)
+                  gain.connect(ctx.destination)
+                  osc.start(base + i * 0.12)
+                  osc.stop(base + i * 0.12 + 0.48)
+                }
+              }
+              setTimeout((): void => { void ctx.close(); onFinish(true) }, 2200)
+              return
+            }
+          } catch { /* ignore audio errors */ }
+          onFinish(false)
+          return
         }
       }
       switch (taskId) {

@@ -2,7 +2,7 @@ import {
   bookmarkCache_, Completion_, os_, CurCVer_, curTabId_, curWndId_, historyCache_, OnChrome, OnFirefox,
   blank_, recencyForTab_, searchEngines_, evalVimiumUrl_, OnEdge, CONST_
 } from "./store"
-import { browser_, getGroupId, getTabUrl, isTabMuted } from "./browser"
+import { browser_, getCurTab, getGroupId, getTabUrl, isTabMuted, Q_, Tabs_, tabsGet } from "./browser"
 import * as BgUtils_ from "./utils"
 import { convertToUrl_, lastUrlType_, createSearch_ } from "./normalize_urls"
 import { fixCharsInUrl_ } from "./parse_urls"
@@ -17,6 +17,7 @@ import {
   BlockListFilter_, BookmarkManager_, UrlDecoder_, HistoryManager_, TestNotBlocked_, getRecentSessions_, BrowserUrlItem,
   omniBlockList_
 } from "./browsing_data_manager"
+import { getTimersState_, parseTimerInput_, formatDuration_, formatRemaining_ } from "./timers"
 
 import MatchType = CompletersNS.MatchType;
 import SugType = CompletersNS.SugType;
@@ -483,11 +484,29 @@ tabEngine = {
     if (!(allExpectedTypes & SugType.tab)
         || index && (!queryTerms.length || otherFlags & CompletersNS.QueryFlags.NoTabEngine)) {
       Completers.next_([], SugType.tab);
+    } else if (OnChrome && browser_.tabGroups) {
+      let groupMap: Map<number, chrome.tabGroups.TabGroup> | null = null
+      let pendingTabs: readonly WritableTabEx[] | null = null
+      let done = 0
+      const tryRun = (): void => {
+        if (++done === 2 && !query.o) {
+          tabEngine.performSearch_(query, pendingTabs!, groupMap)
+        }
+      }
+      void browser_.tabGroups.query({}).then((groups): void => {
+        groupMap = new Map(groups.map(g => [g.id, g]))
+        tryRun()
+      }, tryRun)
+      requireNormalOrIncognitoTabs_(wantInCurrentWindow, otherFlags, (_q, tabs): void => {
+        pendingTabs = tabs
+        tryRun()
+      }, query)
     } else {
       requireNormalOrIncognitoTabs_(wantInCurrentWindow, otherFlags, tabEngine.performSearch_, query)
     }
   },
-  performSearch_ (this: void, query: CompletersNS.QueryStatus, tabs0: readonly WritableTabEx[]): void {
+  performSearch_ (this: void, query: CompletersNS.QueryStatus, tabs0: readonly WritableTabEx[],
+      groupMap?: Map<number, chrome.tabGroups.TabGroup> | null): void {
     if (query.o) { return; }
     const curTabId = curTabId_, noFilter = queryTerms.length <= 0,
     hasOtherSuggestions = allExpectedTypes & (SugType.MultipleCandidates ^ SugType.tab),
@@ -538,6 +557,11 @@ tabEngine = {
             : groupId && getGroupId(tab) === groupId ? marks & 0x800 && (title += " :grouped")
             : marks & 0x1000 && (title += " :ungrouped")
       }
+      const tabGid = groupMap ? getGroupId(tab) : null
+      const tabGroup = groupMap && typeof tabGid === "number" ? groupMap.get(tabGid) : null
+      if (tabGroup && tabGroup.title) {
+        title += " " + tabGroup.title
+      }
       if (noFilter || match2_(text, title)) {
         const wndId = tab.windowId;
         !wantInCurrentWindow && wndIds.lastIndexOf(wndId) < 0 && wndIds.push(wndId);
@@ -575,8 +599,12 @@ tabEngine = {
       const tabId = tab.id, level = treeMode ? treeLevels.get(tabId)! : 1,
       url = getTabUrl(tab),
       visit = recencyForTab_.get(tabId),
+      gId = groupMap ? getGroupId(tab) : null,
+      gInfo = groupMap && typeof gId === "number" ? groupMap.get(gId) : null,
       suggestion = new Suggestion("tab", url, tab.text, tab.title,
-          c, treeMode ? ind : tabId) as CompletersNS.TabSuggestion;
+          !noFilter && gInfo && gInfo.title
+            ? (sug): number => getWordRelevancy_(sug.t, sug.title + " " + gInfo.title)
+            : c, treeMode ? ind : tabId) as CompletersNS.TabSuggestion;
       let wndId = tab.windowId !== curWndId ? (wndIds.indexOf(tab.windowId) + 1) + ":" : ""
       let id = (tab.index + 1) + "", label = ""
       if (tab.active) {
@@ -592,7 +620,8 @@ tabEngine = {
       suggestion.visit = visit ? visit + timeOffset
           : OnFirefox && (tab as Tab & {lastAccessed?: number}).lastAccessed || 0
       suggestion.s = tabId;
-      suggestion.label = `#${wndId}${id}${label && " " + label}`
+      const gBadge = gInfo ? ` <span class="gb gc-${gInfo.color}">${cutTitle(gInfo.title || "Group")}</span>` : ""
+      suggestion.label = `#${wndId}${id}${label && " " + label}${gBadge}`
       if (OnFirefox) {
         suggestion.favIcon = tab.favIconUrl;
       }
@@ -961,14 +990,215 @@ Completers = {
   },
   rSortByRelevancy_ (a: Suggestion, b: Suggestion): number { return b.r - a.r; }
 },
+tabGroupEngine = {
+  filter_ (query: CompletersNS.QueryStatus, _index: number): void {
+    if (!(allExpectedTypes & SugType.tabGroup) || !OnChrome || !browser_.tabGroups) {
+      Completers.next_([], SugType.tabGroup)
+      return
+    }
+    const curTabPromise = curTabId_ >= 0
+        ? Q_(tabsGet, curTabId_).then(tab => tab || Q_(getCurTab).then(tabs => tabs && tabs[0]))
+        : Q_(getCurTab).then(tabs => tabs && tabs[0])
+    void Promise.all([
+      curTabPromise,
+      browser_.tabGroups.query({}),
+      Q_(Tabs_.query, {})
+    ]).then(([curTab, groups, allTabs]): void => {
+      if (query.o) { return }
+      const tabCounts = new Map<number, number>()
+      if (allTabs) {
+        for (const tab of allTabs) {
+          const gid = getGroupId(tab)
+          if (typeof gid === "number") {
+            tabCounts.set(gid, (tabCounts.get(gid) || 0) + 1)
+          }
+        }
+      }
+      const curGroupId = curTab ? getGroupId(curTab) : null
+      const curWnd = curTab ? curTab.windowId : curWndId_
+      const queryStr = rawQuery.trim()
+      const queryLower = queryStr.toLowerCase()
+      const noFilter = queryTerms.length <= 0
+      const suggestions: CompletersNS.TabSuggestion[] = []
+
+      if (curGroupId != null) {
+        const curGroup = groups.find(g => g.id === curGroupId)
+        const curTitle = curGroup && curGroup.title || "(Untitled)"
+        if (noFilter || match2_("ungroup remove out exit 移出 " + curTitle, "Ungroup from " + curTitle)) {
+          const title = `Ungroup from "${curTitle}"`
+          const desc = "Remove current tab from this group"
+          const sug = new Suggestion("group", curTitle, "", title, get2ndArg, 10000) as CompletersNS.TabSuggestion
+          sug.s = -1
+          sug.v = ""
+          sug.title = cutTitle(title)
+          sug.textSplit = BgUtils_.escapeText_(desc)
+          sug.label = " [ungroup]"
+          if (curGroup) { sug.level = " gc-" + curGroup.color }
+          suggestions.push(sug)
+        }
+      }
+
+      const sortedGroups = groups.slice().sort((a, b) =>
+        (a.windowId === curWnd ? 0 : 1) - (b.windowId === curWnd ? 0 : 1)
+      )
+      let exactMatch = false
+      for (let idx = 0; idx < sortedGroups.length; idx++) {
+        const g = sortedGroups[idx]
+        const gTitle = g.title || ""
+        const displayTitle = gTitle || "(Untitled)"
+        if (queryStr && gTitle.toLowerCase() === queryLower) {
+          exactMatch = true
+        }
+        if (g.id === curGroupId) { continue }
+        if (noFilter || match2_(g.color, displayTitle)) {
+          const count = tabCounts.get(g.id) || 0
+          const sameWnd = g.windowId === curWnd
+          const meta = `${count} tab${count === 1 ? "" : "s"} \u00b7 ${g.color}${sameWnd ? "" : " \u00b7 other window"}`
+          const score = noFilter
+              ? (sameWnd ? 5000 : 1000) - idx
+              : (sameWnd ? 4000 : 2000)
+                + (gTitle.toLowerCase() === queryLower ? 3000 : gTitle.toLowerCase().startsWith(queryLower) ? 1000 : 0)
+                + getWordRelevancy_(g.color, displayTitle)
+          const sug = new Suggestion("group", gTitle, gTitle, displayTitle, get2ndArg, score) as CompletersNS.TabSuggestion
+          sug.s = g.id
+          sug.v = ""
+          sug.title = cutTitle(displayTitle)
+          sug.textSplit = BgUtils_.escapeText_(meta)
+          sug.level = " gc-" + g.color
+          suggestions.push(sug)
+        }
+      }
+
+      if (queryStr && !exactMatch) {
+        const title = `Create new group "${queryStr}"`
+        const desc = "Create a new tab group and move current tab into it"
+        const sug = new Suggestion("group", queryStr, queryStr, title, get2ndArg, 100) as CompletersNS.TabSuggestion
+        sug.s = -2
+        sug.v = ""
+        sug.title = BgUtils_.escapeText_(title)
+        sug.textSplit = BgUtils_.escapeText_(desc)
+        sug.label = " [new]"
+        suggestions.push(sug)
+      }
+
+      matchedTotal = suggestions.length
+      Completers.next_(suggestions, SugType.tabGroup)
+    }, (): void => {
+      if (!query.o) { Completers.next_([], SugType.tabGroup) }
+    })
+  }
+},
+timerEngine = {
+  filter_ (query: CompletersNS.QueryStatus): void {
+    if (!(allExpectedTypes & SugType.timer)) {
+      Completers.next_([], SugType.timer)
+      return
+    }
+    void getTimersState_().then((state): void => {
+      if (query.o) { return }
+      const suggestions: Suggestion[] = []
+      const queryStr = rawQuery.trim()
+      const noFilter = !queryStr
+      const parsed = queryStr ? parseTimerInput_(queryStr) : null
+      if (parsed) {
+        const durText = formatDuration_(parsed.durationSec)
+        const title = `Start timer: "${parsed.name}" (${durText})`
+        const desc = "Enter: start & remember preset"
+        const sug = new Suggestion("timer", queryStr, queryStr, title, get2ndArg, 10000) as CompletersNS.TabSuggestion
+        sug.s = "" as unknown as CompletersNS.SessionId
+        sug.v = ""
+        sug.title = BgUtils_.escapeText_(title)
+        sug.textSplit = BgUtils_.escapeText_(desc)
+        sug.label = ` [${durText}]`
+        suggestions.push(sug)
+      }
+      const presets = state.presets.slice().sort((a, b) => b.lastUsed - a.lastUsed)
+      for (let idx = 0; idx < presets.length; idx++) {
+        const p = presets[idx]
+        const durText = formatDuration_(p.durationSec)
+        if (noFilter || match2_(durText, p.name)) {
+          const score = noFilter ? 5000 - idx : 4000 + getWordRelevancy_(durText, p.name)
+          const sug = new Suggestion("timer", p.name, durText, p.name, get2ndArg, score) as CompletersNS.TabSuggestion
+          sug.s = p.id as unknown as CompletersNS.SessionId
+          sug.v = ""
+          sug.title = cutTitle(p.name)
+          sug.textSplit = BgUtils_.escapeText_(`${durText} \u00b7 Enter: start \u00b7 Shift+Enter: forget`)
+          sug.label = ` [${durText}]`
+          suggestions.push(sug)
+        }
+      }
+      if (!suggestions.length) {
+        const hintTitle = queryStr
+            ? `Invalid time "${queryStr}" \u2014 try e.g. "25m Focus", "90s Tea", "1h30m"`
+            : "Type duration & name, e.g. \"25m Focus\", \"10m Break\", \"90s Tea\""
+        const sug = new Suggestion("timer", "", "", hintTitle, get2ndArg, 1) as CompletersNS.TabSuggestion
+        sug.s = "" as unknown as CompletersNS.SessionId
+        sug.v = ""
+        sug.title = BgUtils_.escapeText_(hintTitle)
+        sug.textSplit = BgUtils_.escapeText_("Formats: 25m, 90s, 1h30m, 2:30, or plain minutes like 15")
+        suggestions.push(sug)
+      }
+      matchedTotal = suggestions.length
+      Completers.next_(suggestions, SugType.timer)
+    }, (): void => {
+      if (!query.o) { Completers.next_([], SugType.timer) }
+    })
+  }
+},
+activeTimerEngine = {
+  filter_ (query: CompletersNS.QueryStatus): void {
+    if (!(allExpectedTypes & SugType.activeTimer)) {
+      Completers.next_([], SugType.activeTimer)
+      return
+    }
+    void getTimersState_().then((state): void => {
+      if (query.o) { return }
+      const suggestions: Suggestion[] = []
+      const now = Date.now()
+      const noFilter = !rawQuery.trim()
+      const sorted = state.active.slice().sort((a, b) => {
+        if (a.paused !== b.paused) { return a.paused ? 1 : -1 }
+        return a.paused ? a.remainingSec - b.remainingSec : a.endTime - b.endTime
+      })
+      for (let idx = 0; idx < sorted.length; idx++) {
+        const t = sorted[idx]
+        const remSec = t.paused ? t.remainingSec : Math.max(0, Math.ceil((t.endTime - now) / 1000))
+        const remText = formatRemaining_(remSec)
+        const durText = formatDuration_(t.durationSec)
+        const statusWord = t.paused ? "paused" : "running"
+        if (noFilter || match2_(statusWord + " " + durText, t.name)) {
+          const prefix = t.paused ? "\u23f8 " : "\u25b6 "
+          const desc = t.paused
+              ? `${remText} paused (${durText}) \u00b7 Enter: resume \u00b7 Shift+Enter: cancel`
+              : `${remText} left (${durText}) \u00b7 Enter: pause \u00b7 Shift+Enter: cancel`
+          const score = noFilter ? 5000 - idx : 4000 + getWordRelevancy_(statusWord, t.name)
+          const sug = new Suggestion("activeTimer", t.name, durText, t.name, get2ndArg, score) as CompletersNS.TabSuggestion
+          sug.s = t.id as unknown as CompletersNS.SessionId
+          sug.v = ""
+          sug.title = prefix + cutTitle(t.name)
+          sug.textSplit = BgUtils_.escapeText_(desc)
+          sug.label = t.paused ? ` [paused ${remText}]` : ` [${remText}]`
+          suggestions.push(sug)
+        }
+      }
+      matchedTotal = suggestions.length
+      Completers.next_(suggestions, SugType.activeTimer)
+    }, (): void => {
+      if (!query.o) { Completers.next_([], SugType.activeTimer) }
+    })
+  }
+},
 knownCs = {
   __proto__: null as never,
   bookm: [SugType.kBookmark as never, bookmarkEngine] as CompleterList,
   domain: [SugType.domain as never, domainEngine] as CompleterList,
+  group: [SugType.tabGroup as never, tabGroupEngine] as CompleterList,
   history: [SugType.kHistory as never, historyEngine] as CompleterList,
   omni: [SugType.Full as never, searchEngine, domainEngine, historyEngine, bookmarkEngine, tabEngine] as CompleterList,
   search: [SugType.search as never, searchEngine] as CompleterList,
-  tab: [SugType.tab as never, tabEngine] as CompleterList
+  tab: [SugType.tab as never, tabEngine] as CompleterList,
+  timer: [SugType.timer as never, timerEngine] as CompleterList,
+  activeTimer: [SugType.activeTimer as never, activeTimerEngine] as CompleterList
 }
 
 Completion_.filter_ = (query: string, options: CompletersNS.FullOptions, callback: CompletersNS.Callback): void => {
@@ -1031,7 +1261,7 @@ Completion_.filter_ = (query: string, options: CompletersNS.FullOptions, callbac
             knownCs.tab)
         : str === "B" ? (otherFlags |= CompletersNS.QueryFlags.PreferBookmarks, knownCs.omni)
         : str === "H" ? (otherFlags |= CompletersNS.QueryFlags.NoTabEngine, knownCs.omni)
-        : str === "d" ? knownCs.domain : str === "s" ? knownCs.search : str === "o" ? knownCs.omni : null;
+        : str === "d" ? knownCs.domain : str === "g" ? knownCs.group : str === "s" ? knownCs.search : str === "o" ? knownCs.omni : null;
       if (newArr) {
         arr = newArr
         rawMode = queryTerms.shift()!

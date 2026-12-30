@@ -11,7 +11,8 @@
     "async_bg.ts",
     "loader.ts",
     "options*.ts",
-    "show.ts"
+    "show.ts",
+    "timer_done.ts"
   ],
   "extends": "../tsconfig.base.json"
 }

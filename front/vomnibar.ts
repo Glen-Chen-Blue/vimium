@@ -980,8 +980,47 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     }
     type UrlInfo = SugToExec & Partial<Pick<CompletersNS.Suggestion, "s">>
     const useItem = sel >= 0, testUrl = options.testUrl
-    const item: SuggestionE | UrlInfo = useItem ? a.completions_[sel] : { u: a.input_.value.trim() },
-    inputSed = options.sed, sed2 = options.itemSedKeys || null,
+    const item: SuggestionE | UrlInfo = useItem ? a.completions_[sel] : { u: a.input_.value.trim() }
+    if ((useItem && (item as SuggestionE).e === "group") || (!useItem && a.mode_.o === "group")) {
+      const groupReq: Req.fg<kFgReq.tabGroup> = {
+        H: kFgReq.tabGroup,
+        g: useItem ? item.s as number : -2,
+        t: item.u
+      }
+      a.doEnter_ = [(): void => { VPort_ && VPort_.post_(groupReq) }, ReuseType.current]
+      a.hide_()
+      return
+    }
+    if ((useItem && ((item as SuggestionE).e === "timer" || (item as SuggestionE).e === "activeTimer"))
+        || (!useItem && a.mode_.o === "timer")) {
+      const isActive = useItem && (item as SuggestionE).e === "activeTimer"
+      const isShift = !!(eventKey & KeyStat.shiftKey) || (event == null && a.actionType_ === ReuseType.current)
+      if (isShift && useItem) {
+        if (typeof item.s === "string" && item.s) {
+          VPort_ && VPort_.post_({
+            H: kFgReq.removeSug,
+            t: (item as SuggestionE).e as "timer" | "activeTimer",
+            s: item.s,
+            u: item.u
+          })
+          if (isActive && a.completions_.length <= 1) {
+            a.hide_()
+          } else {
+            a.refresh_()
+          }
+        } else {
+          VPort_ && VPort_.post_({ H: kFgReq.removeSug, t: "e" })
+        }
+        return
+      }
+      const timerReq: Req.fg<kFgReq.timerAction> = isActive
+          ? { H: kFgReq.timerAction, a: "toggle", i: item.s as unknown as string }
+          : { H: kFgReq.timerAction, a: "start", i: useItem ? item.s as unknown as string : "", t: item.u }
+      a.doEnter_ = [(): void => { VPort_ && VPort_.post_(timerReq) }, ReuseType.current]
+      a.hide_()
+      return
+    }
+    const inputSed = options.sed, sed2 = options.itemSedKeys || null,
     itemSed = sed2 ? { r: true, k: sed2 + "" } : null, itemKeyword = options.itemKeyword, field = options.itemField,
     action = a.actionType_ ?? (options.newtab ? ReuseType.newFg : ReuseType.current), https = a.isHttps_,
     navReq: Req.fg<kFgReq.openUrl> | null = useItem && item.s != null && !itemSed && !itemKeyword
@@ -1045,6 +1084,28 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   removeCur_ (): void {
     if (Vomnibar_.selection_ < 0 || Vomnibar_.timer_) { return }
     const completion = Vomnibar_.completions_[Vomnibar_.selection_], type = completion.e;
+    if (type === "timer" || type === "activeTimer") {
+      if (typeof completion.s !== "string" || !completion.s) {
+        VPort_.post_({ H: kFgReq.removeSug, t: "e" })
+        return
+      }
+      VPort_.post_({ H: kFgReq.removeSug, t: type, s: completion.s, u: completion.u })
+      if (type === "activeTimer" && Vomnibar_.completions_.length <= 1) {
+        Vomnibar_.hide_()
+      } else {
+        Vomnibar_.refresh_()
+      }
+      return
+    }
+    if (type === "group") {
+      if (typeof completion.s !== "number" || completion.s < 0) {
+        VPort_.post_({ H: kFgReq.removeSug, t: "e" })
+        return
+      }
+      VPort_.post_({ H: kFgReq.removeSug, t: "group", s: completion.s, u: completion.u })
+      Vomnibar_.refresh_()
+      return
+    }
     if (type !== "tab" && (type !== "history" || (Build.BTypes !== BrowserType.Firefox as number
           && (!(Build.BTypes & BrowserType.Firefox) || Vomnibar_.browser_ !== BrowserType.Firefox)
           && completion.s != null))) {

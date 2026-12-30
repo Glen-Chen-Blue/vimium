@@ -77,7 +77,7 @@ set_runOnTee_(((task, serializable, data): Promise<boolean | string> => {
     } else if (!_offscreenLoading) {
       const all_reasons = browser_.offscreen.Reason
       const reasons: chrome.offscreen.kReason[] = [all_reasons.BLOBS, all_reasons.CLIPBOARD, all_reasons.MATCH_MEDIA
-          ].filter(<T> (i: T | undefined): i is T => !!i)
+          , all_reasons.AUDIO_PLAYBACK].filter(<T> (i: T | undefined): i is T => !!i)
       _offscreenLoading = true
       browser_.offscreen.createDocument({
         reasons: reasons.length > 0 ? reasons : ["CLIPBOARD"], url: CONST_.OffscreenFrame_,

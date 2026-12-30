@@ -36,6 +36,34 @@ import { hide as omniHide } from "./omni"
 
 let frame_mask: BOOL | 2 | undefined
 let needToRetryParentClickable: BOOL = 0
+let mediaSpeed_ = 1
+let mediaSpeedWatcher_: BOOL = 0
+
+const applySpeedToEl_ = (el: Element & { playbackRate: number }): void => {
+  if (abs_(el.playbackRate - mediaSpeed_) > 0.001) {
+    try { el.playbackRate = mediaSpeed_ } catch { /* ignore */ }
+  }
+}
+
+const applyMediaSpeedInRoot_ = (root: Document | ShadowRoot): void => {
+  const media = root.querySelectorAll("video,audio")
+  for (let i = 0; i < media.length; i++) {
+    applySpeedToEl_(media[i] as Element & { playbackRate: number })
+  }
+  const all = root.querySelectorAll("*")
+  for (let i = 0; i < all.length; i++) {
+    const sr = (all[i] as Element).shadowRoot
+    sr && (sr as ShadowRoot).querySelectorAll && applyMediaSpeedInRoot_(sr as ShadowRoot)
+  }
+}
+
+const onMediaEvent_ = (event: Event): void => {
+  if (mediaSpeed_ === 1) { return }
+  const target = event.target as HTMLElement | null
+  if (target && (target.tagName === "VIDEO" || target.tagName === "AUDIO")) {
+    applySpeedToEl_(target as unknown as Element & { playbackRate: number })
+  }
+}
 
 /** require `WeakSet` MUST exist; should ensure `clickable_.forEach` MUST exist */
 export function set_needToRetryParentClickable (_newNeeded: 1): void { needToRetryParentClickable = _newNeeded }
@@ -262,7 +290,91 @@ set_requestHandlers([
   /* kBgReq.refreshPort: */ ((req?: BgReq[kBgReq.refreshPort] | 0, updates?: number): void => {
     (req = req || (updates! & ~PortType.refreshInBatch)) && runtime_port && runtime_port.disconnect()
     !req && runtime_port || runtimeConnect(updates)
-  }) satisfies VApiTy["q"]
+  }) satisfies VApiTy["q"],
+  /* kBgReq.mediaSpeed: */ (req: BgReq[kBgReq.mediaSpeed]): void => {
+    mediaSpeed_ = req.s
+    if (!mediaSpeedWatcher_ && mediaSpeed_ !== 1) {
+      mediaSpeedWatcher_ = 1
+      setupEventListener(doc, "play", onMediaEvent_, 0, 1)
+      setupEventListener(doc, "playing", onMediaEvent_, 0, 1)
+      setupEventListener(doc, "loadedmetadata", onMediaEvent_, 0, 1)
+      setupEventListener(doc, "ratechange", onMediaEvent_, 0, 1)
+    }
+    applyMediaSpeedInRoot_(doc)
+  },
+  /* kBgReq.timerDone: */ (req: BgReq[kBgReq.timerDone]): void => {
+    if (!isHTML_()) { return }
+    const docEl = docEl_unsafe_()
+    if (!docEl) { return }
+    const prev = doc.getElementById("vc-timer-done-host")
+    prev && removeEl_s(prev as SafeElement)
+    const host = createElement_("div")
+    host.id = "vc-timer-done-host"
+    host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;display:flex;"
+        + "align-items:center;justify-content:center;background:rgba(0,0,0,.38);backdrop-filter:blur(2px)"
+    const shadow = host.attachShadow ? host.attachShadow({ mode: "closed" }) : host
+    const style = createElement_("style")
+    style.textContent = ":host{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}"
+        + ".card{width:380px;max-width:calc(100vw - 32px);background:#fff;color:#1f2328;border-radius:14px;"
+        + "border-top:5px solid #e53935;box-shadow:0 18px 48px rgba(0,0,0,.32);padding:22px 24px;"
+        + "text-align:center;box-sizing:border-box}"
+        + ".badge{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e53935;margin-bottom:6px}"
+        + ".name{font-size:21px;font-weight:700;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+        + ".meta{font-size:13px;color:#59636e;margin-bottom:18px}"
+        + ".acts{display:flex;gap:10px;justify-content:center}"
+        + ".btn{flex:1;height:38px;line-height:38px;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;user-select:none}"
+        + ".pri{background:#1a73e8;color:#fff}.pri:hover{background:#1557b0}"
+        + ".sec{background:#eef1f5;color:#1f2328}.sec:hover{background:#dfe5ec}"
+        + "@media(prefers-color-scheme:dark){.card{background:#1c1e24;color:#f0f3f6;border-top-color:#ff6b6b}"
+        + ".badge{color:#ff6b6b}.meta{color:#9aa4b2}.pri{background:#4c8df6}.pri:hover{background:#3b7de8}"
+        + ".sec{background:#2c303a;color:#f0f3f6}.sec:hover{background:#393f4c}}"
+    const card = createElement_("div")
+    card.className = "card"
+    const badge = createElement_("div")
+    badge.className = "badge"
+    badge.textContent = "\u23f0 Timer Done \u00b7 \u6642\u9593\u5230"
+    const nameEl = createElement_("div")
+    nameEl.className = "name"
+    nameEl.textContent = req.n
+    const metaEl = createElement_("div")
+    metaEl.className = "meta"
+    metaEl.textContent = "Finished " + req.d + " countdown"
+    const acts = createElement_("div")
+    acts.className = "acts"
+    const btnRestart = createElement_("div")
+    btnRestart.className = "btn pri"
+    btnRestart.textContent = "Restart (Enter)"
+    const btnDismiss = createElement_("div")
+    btnDismiss.className = "btn sec"
+    btnDismiss.textContent = "Dismiss (Esc)"
+    acts.appendChild(btnRestart)
+    acts.appendChild(btnDismiss)
+    card.appendChild(badge)
+    card.appendChild(nameEl)
+    card.appendChild(metaEl)
+    card.appendChild(acts)
+    shadow.appendChild(style)
+    shadow.appendChild(card)
+
+    const closeModal = (action: "restart" | "dismiss"): void => {
+      setupEventListener(0, "keydown", onKey, 1, 1)
+      removeEl_s(host)
+      post_({ H: kFgReq.timerAction, a: action, i: req.i, t: req.n, d: req.s })
+    }
+    const onKey = (ev: Event): void => {
+      const e = ev as unknown as { key: string; preventDefault (): void; stopImmediatePropagation (): void }
+      if (e.key === "Enter") {
+        e.preventDefault(); e.stopImmediatePropagation(); closeModal("restart")
+      } else if (e.key === "Escape" || e.key === " ") {
+        e.preventDefault(); e.stopImmediatePropagation(); closeModal("dismiss")
+      }
+    }
+    btnRestart.addEventListener("click", (): void => { closeModal("restart") })
+    btnDismiss.addEventListener("click", (): void => { closeModal("dismiss") })
+    host.addEventListener("click", (ev): void => { if (ev.target === host) { closeModal("dismiss") } })
+    setupEventListener(0, "keydown", onKey, 0, 1)
+    docEl.appendChild(host)
+  }
 ])
 
 export const showFrameMask = (mask: FrameMaskType): void => {

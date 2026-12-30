@@ -18,6 +18,7 @@ import "./open_urls"
 import "./all_commands"
 import "./request_handlers"
 import "./tools"
+import { initTimers_ } from "./timers"
 
 const executeShortcutEntry = (cmd: StandardShortcutNames | kShortcutAliases): void => {
   const ref = framesForTab_.get(curTabId_)
@@ -58,6 +59,7 @@ set_onInit_(((): void => {
       }
       settings_.postUpdate_("exclusionListenHash")
       settings_.postUpdate_("vomnibarOptions")
+      initTimers_()
       { // media watchers should be setup after vomnibarOptions
         settings_.postUpdate_("autoDarkMode")
         settings_.postUpdate_("autoReduceMotion")

@@ -521,15 +521,21 @@ export const moveTabToNextWindow = ([tab]: [Tab], resolve: OnCmdResolved): void 
 }
 
 export const reloadTab = (tabs: Tab[], [start, ind, end]: Range3, r: OnCmdResolved, force1?: boolean): void => {
-  const reloadProperties = { bypassCache: get_cOptions<C.reloadTab>().hard === true },
+  const opt = get_cOptions<C.reloadTab>()
+  const reloadProperties = { bypassCache: opt.hard === true },
   reload = Tabs_.reload, allTabs = tabs
-  if (abs(cRepeat) < 2 || get_cOptions<C.reloadTab>().single) {
+  if (force1 || !opt.all && !opt.acrossWindows && (abs(cRepeat) < 2 || opt.single)) {
     reload(tabs[force1 ? ind : start].id, reloadProperties, getRunNextCmdBy(kRunOn.otherCb))
     return
   }
   let activeTab = tabs[ind], filter = get_cOptions<C.reloadTab, true>().filter
   tabs = tabs.slice(start, end)
   if (filter) {
+    if (filter === "host" && !BgUtils_.safeParseURL_(getTabUrl(activeTab))?.host) {
+      showHUD("Current tab has no domain")
+      r(0)
+      return
+    }
     tabs = filterTabsByCond_(activeTab, tabs, filter)
     if (!tabs.length) { r(0); return }
     activeTab = tabs.includes(activeTab) ? activeTab : tabs[0]

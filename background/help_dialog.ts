@@ -162,19 +162,69 @@ export const normalizeCmdName_ = (command: kCName): NormalizedNames => {
       return command
 }
 
+const formatBindings_ = (keys: [string, CommandsNS.Item][]): [string, number] => {
+    let keyLen = -2, bindings = '\n\t\t<span class="HelpKey">';
+    for (let i = 0; i < keys.length; i++) {
+      if (keyLen > 42 && i < keys.length - 1) {
+        bindings += `</span>\n\t<span>+ ${keys.length - i} \u2026`
+        break
+      }
+      const item = keys[i]
+      const key = BgUtils_.escapeText_(item[0])
+      if (keyLen >= 0) {
+        bindings += '</span> <span class="HelpKey">';
+      }
+      bindings += key;
+      keyLen += item[0].length + 2;
+    }
+    return [bindings + "</span>\n\t", keyLen]
+}
+
 const renderGroup = (group: string, commandToKeys: Map<string, [string, CommandsNS.Item][]>
       , hideUnbound: boolean, showNames: boolean): string => {
     const cmdParams = i18n_.get("cmdParams") || " (use *)"
     let html = "";
+    const covered = new Set!<string>()
+    if (hideUnbound && !showNames) {
+      const compactList = compactGroups_[group as keyof typeof compactGroups_]
+      if (compactList) {
+        for (const [descKey, cmds] of compactList) {
+          const allKeys: [string, CommandsNS.Item][] = []
+          const boundCmds: NoAliasInCNames<kCName>[] = []
+          for (const cmd of cmds) {
+            covered.add(cmd)
+            const ks = commandToKeys.get(cmd)
+            if (ks && ks.length > 0) {
+              boundCmds.push(cmd)
+              for (const k of ks) { allKeys.push(k) }
+            }
+          }
+          if (!allKeys.length) { continue }
+          const [bindings, keyLen] = formatBindings_(allKeys)
+          let rawDesc = boundCmds.length === cmds.length ? i18n_.get(descKey)
+              : boundCmds.length === 1 ? i18n_.get(boundCmds[0] as NormalizedNames)
+              : boundCmds.map(c => i18n_.get(c as NormalizedNames) || c).join(" / ")
+          if (!rawDesc) { rawDesc = i18n_.get(boundCmds[0] as NormalizedNames) || boundCmds[0] }
+          const curDesc = rawDesc.replace("<", "&lt;").replace(">", "&gt;")
+          if (keyLen <= 18) {
+            html += commandHTML_(false, bindings, curDesc, "")
+          } else {
+            html += commandHTML_(false, bindings, "", "")
+            html += commandHTML_(false, "", curDesc, "")
+          }
+        }
+      }
+    }
     const cmdList = commandGroups_[group as keyof typeof commandGroups_]
     for (let i = 0; i < cmdList.length; i++) {
       const command = cmdList[i] as Exclude<typeof cmdList[0], BOOL | `$${string}`>
-      let keys = commandToKeys.get(command)
-      if (hideUnbound && !keys) { continue; }
       const isAdvanced = i < cmdList.length - 1 && cmdList[i + 1] === 1;
       isAdvanced && i++
       const _next = i < cmdList.length - 1 ? cmdList[i + 1] as Exclude<typeof cmdList[2], BOOL> : "a"
       const params = _next[0] === "$" ? (i++, _next.slice(1)) : ""
+      if (covered.has(command)) { continue }
+      let keys = commandToKeys.get(command)
+      if (hideUnbound && !keys) { continue; }
       let keyLen = -2, bindings = "", description = descriptions_.get(command)
       if (!description) {
         description = [i18n_.get(command as NormalizedNames)! // lgtm [js/incomplete-sanitization]
@@ -186,21 +236,7 @@ const renderGroup = (group: string, commandToKeys: Map<string, [string, Commands
         }
       }
       if (keys && keys.length > 0) {
-        bindings = '\n\t\t<span class="HelpKey">';
-        for (let i = 0; i < keys.length; i++) {
-          if (keyLen > 42 && i < keys.length - 1) {
-            bindings += `</span>\n\t<span>+ ${keys.length - i} \u2026`
-            break
-          }
-          const item = keys[i]
-          const key = BgUtils_.escapeText_(item[0])
-          if (keyLen >= 0) {
-            bindings += '</span> <span class="HelpKey">';
-          }
-          bindings += key;
-          keyLen += item[0].length + 2;
-        }
-        bindings += "</span>\n\t";
+        [bindings, keyLen] = formatBindings_(keys)
       }
       const curDesc = showNames ? description[0] + description[1] : description[0]
       // keep rendering if not hideUnbound
@@ -233,6 +269,56 @@ const commandHTML_ = (isAdvanced: boolean, bindings: string, description: string
     return html + "</td>\n</tr>\n";
 }
 
+type HelpI18nKey = keyof typeof import("../i18n/zh/help_dialog.json")
+type CompactEntry = readonly [descKey: HelpI18nKey, cmds: readonly NoAliasInCNames<kCName>[]]
+
+const compactGroups_: {
+    readonly [key in
+        "pageNavigation" | "vomnibarCommands" | "historyNavigation" | "findCommands" | "tabManipulation"
+        ]?: readonly CompactEntry[]
+} = {
+  pageNavigation: [
+    ["c_links", ["LinkHints.activate", "LinkHints.activateOpenInNewTab", "LinkHints.activateWithQueue"]],
+    ["c_yankHints", ["LinkHints.activateCopyLinkUrl", "LinkHints.activateCopyImage", "LinkHints.activateSelect"]],
+    ["c_scrollDir", ["scrollLeft", "scrollDown", "scrollUp", "scrollRight"]],
+    ["c_scrollHalf", ["scrollPageUp", "scrollPageDown"]],
+    ["c_scrollEnd", ["scrollToTop", "scrollToBottom"]],
+    ["c_reload", ["reload", "reloadSameDomainTabs"]],
+    ["c_speed", ["decreaseVideoSpeed", "increaseVideoSpeed", "resetVideoSpeed"]],
+    ["c_clip", ["copyCurrentUrl", "openCopiedUrlInCurrentTab", "openCopiedUrlInNewTab"]],
+    ["c_urlUp", ["goUp", "goToRoot"]],
+    ["c_frame", ["nextFrame", "mainFrame"]],
+    ["focusInput", ["focusInput"]],
+    ["c_modes", ["enterInsertMode", "enterVisualMode", "enterVisualLineMode"]],
+    ["c_marks", ["Marks.activateCreate", "Marks.activate"]]
+  ],
+  vomnibarCommands: [
+    ["c_omniOpen", ["Vomnibar.activate", "Vomnibar.activateInNewTab"]],
+    ["c_omniBk", ["Vomnibar.activateBookmarks", "Vomnibar.activateBookmarksInNewTab"]],
+    ["c_omniUrl", ["Vomnibar.activateEditUrl", "Vomnibar.activateEditUrlInNewTab"]],
+    ["c_omniTabs", ["Vomnibar.activateTabs"]],
+    ["c_omniGroups", ["Vomnibar.activateTabGroups"]],
+    ["c_omniTimers", ["Vomnibar.activateTimers", "Vomnibar.activateActiveTimers"]]
+  ],
+  findCommands: [
+    ["c_find", ["enterFindMode", "performFind", "performBackwardsFind"]]
+  ],
+  historyNavigation: [
+    ["c_history", ["goBack", "goForward"]]
+  ],
+  tabManipulation: [
+    ["c_tabNav", ["previousTab", "nextTab"]],
+    ["c_tabJump", ["firstTab", "lastTab", "visitPreviousTab"]],
+    ["c_tabNew", ["createTab", "duplicateTab"]],
+    ["c_tabClose", ["removeTab", "restoreTab"]],
+    ["c_tabMove", ["moveTabLeft", "moveTabRight"]],
+    ["c_tabToggle", ["togglePinTab", "toggleMuteTab"]],
+    ["moveTabToNextWindow", ["moveTabToNextWindow"]],
+    ["c_grpView", ["toggleTabGroupCollapse", "focusTabGroup"]],
+    ["c_grpAct", ["closeTabGroup", "moveTabGroupToNewWindow"]]
+  ]
+}
+
 const commandGroups_: {
     readonly [key in
         "pageNavigation" | "vomnibarCommands" | "historyNavigation" | "findCommands" | "tabManipulation" | "misc"
@@ -263,6 +349,10 @@ const commandGroups_: {
     , "scrollSelect", 1, "$dir=down|up, position=\"\"|begin|end"
     , "reload", "$hard"
     , "reloadTab"
+    , "reloadSameDomainTabs", "$hard, acrossWindows=true"
+    , "decreaseVideoSpeed", "$delta=-0.5, min=0.5, max=16"
+    , "increaseVideoSpeed", "$delta=0.5, min=0.5, max=16"
+    , "resetVideoSpeed"
     , "reloadGivenTab", 1, "$hard"
     , "zoom", "$in, out, reset"
     , "zoomIn", 1
@@ -319,6 +409,9 @@ const commandGroups_: {
     , "Vomnibar.activateHistory"
     , "Vomnibar.activateHistoryInNewTab"
     , "Vomnibar.activateTabs"
+    , "Vomnibar.activateTabGroups"
+    , "Vomnibar.activateTimers"
+    , "Vomnibar.activateActiveTimers"
     , "Vomnibar.activateEditUrl", 1
     , "Vomnibar.activateEditUrlInNewTab", 1
     , "LinkHints.activateOpenVomnibar", "$url, newtab, then:{}"
@@ -363,6 +456,10 @@ const commandGroups_: {
     , "closeOtherTabs", 1, "$filter=\"\"/url/url+hash/url+title"
     , "moveTabLeft", 1, "$group=true"
     , "moveTabRight", 1, "$group=true"
+    , "toggleTabGroupCollapse"
+    , "focusTabGroup"
+    , "closeTabGroup"
+    , "moveTabGroupToNewWindow"
     , "toggleContentSetting", 1, "$type=images"
     , "enableContentSettingTemp", 1
     , "clearContentSettings", 1
