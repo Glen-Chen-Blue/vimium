@@ -670,6 +670,7 @@ linkHintCharactersOption_.onSave_ = linkHintNumbersOption_.onSave_ = function ()
   this.showError_(!this.element_.style.display && this.previous_.length < GlobalConsts.MinHintCharSetSize
       ? "Too few characters for LinkHints" : "")
 }
+if (filterLinkHintsOption_) {
 filterLinkHintsOption_.onSave_ = function (): void {
   nextTick_((): void => {
     const enableFilterLinkHints = filterLinkHintsOption_.readValueFromElement_() // also used during change events
@@ -681,28 +682,37 @@ filterLinkHintsOption_.onSave_ = function (): void {
   })
 }
 delayBinding_(filterLinkHintsOption_.element_, "change", filterLinkHintsOption_.onSave_, true)
+}
 
 const keyLayout = Option_.all_.keyLayout
 const [elAlwaysIgnore, elIgnoreIfAlt, elIgnoreIfNotASCII, elIgnoreCaps, elMapModifier, elInPrivResistFp] =
     $$<HTMLInputElement>("input", keyLayout.element_) as Array<HTMLInputElement | undefined>
 keyLayout.readValueFromElement_ = (): number => {
+  const old = keyLayout.previous_
   let flags: kKeyLayout = 0
   if (elAlwaysIgnore!.checked) {
     flags = kKeyLayout.alwaysIgnore
+  } else if (elIgnoreIfAlt || elIgnoreIfNotASCII || elIgnoreCaps) {
+    flags |= elIgnoreIfAlt && elIgnoreIfAlt.checked ? kKeyLayout.ignoreIfAlt : 0
+    flags |= elIgnoreIfNotASCII ? (elIgnoreIfNotASCII.checked ? kKeyLayout.ignoreIfNotASCII
+        : elIgnoreIfNotASCII.indeterminate ? kKeyLayout.inCmdIgnoreIfNotASCII : 0) : 0
+    flags |= elIgnoreCaps ? (elIgnoreCaps.checked ? kKeyLayout.ignoreCaps
+        : elIgnoreCaps.indeterminate ? kKeyLayout.ignoreCapsOnMac : 0) : 0
   } else {
-    flags |= elIgnoreIfAlt!.checked ? kKeyLayout.ignoreIfAlt : 0
-    flags |= elIgnoreIfNotASCII!.checked ? kKeyLayout.ignoreIfNotASCII
-        : elIgnoreIfNotASCII!.indeterminate ? kKeyLayout.inCmdIgnoreIfNotASCII : 0
-    flags |= elIgnoreCaps!.checked ? kKeyLayout.ignoreCaps : elIgnoreCaps!.indeterminate ? kKeyLayout.ignoreCapsOnMac : 0
+    const prevNonAlways = old & ~(kKeyLayout.alwaysIgnore | kKeyLayout.fromOld)
+    flags = prevNonAlways || (kKeyLayout.Default & ~kKeyLayout.fromOld)
   }
-  const old = keyLayout.previous_
-  flags |= elMapModifier
-      ? (elMapModifier.checked ? kKeyLayout.mapRightModifiers
-          : elMapModifier.indeterminate ? kKeyLayout.mapLeftModifiers : 0)
-      : old & (kKeyLayout.mapRightModifiers | kKeyLayout.mapLeftModifiers)
-  flags |= elInPrivResistFp
-      ? (elInPrivResistFp.checked ? kKeyLayout.inPrivResistFp_ff : 0)
-      : old & kKeyLayout.inPrivResistFp_ff
+  if (elMapModifier) {
+    flags |= elMapModifier.checked ? kKeyLayout.mapRightModifiers
+        : elMapModifier.indeterminate ? kKeyLayout.mapLeftModifiers : 0
+  } else {
+    flags |= old & (kKeyLayout.mapRightModifiers | kKeyLayout.mapLeftModifiers)
+  }
+  if (elInPrivResistFp) {
+    flags |= elInPrivResistFp.checked ? kKeyLayout.inPrivResistFp_ff : 0
+  } else {
+    flags |= old & kKeyLayout.inPrivResistFp_ff
+  }
   if (old & kKeyLayout.fromOld && (old & ~kKeyLayout.fromOld) === flags) { flags |= kKeyLayout.fromOld }
   return flags
 }
@@ -711,11 +721,15 @@ let _iprf_visible = true
 keyLayout.populateElement_ = (value: number): void => {
   const always = !!(value & kKeyLayout.alwaysIgnore)
   elAlwaysIgnore!.checked = always
-  elIgnoreIfAlt!.checked = always || !!(value & kKeyLayout.ignoreIfAlt)
-  elIgnoreIfNotASCII!.checked = always || !!(value & kKeyLayout.ignoreIfNotASCII)
-  elIgnoreIfNotASCII!.indeterminate = !!(value & kKeyLayout.inCmdIgnoreIfNotASCII)
-  elIgnoreCaps!.checked = always || !!(value & kKeyLayout.ignoreCaps)
-  elIgnoreCaps!.indeterminate = !!(value & kKeyLayout.ignoreCapsOnMac)
+  if (elIgnoreIfAlt) { elIgnoreIfAlt.checked = always || !!(value & kKeyLayout.ignoreIfAlt) }
+  if (elIgnoreIfNotASCII) {
+    elIgnoreIfNotASCII.checked = always || !!(value & kKeyLayout.ignoreIfNotASCII)
+    elIgnoreIfNotASCII.indeterminate = !!(value & kKeyLayout.inCmdIgnoreIfNotASCII)
+  }
+  if (elIgnoreCaps) {
+    elIgnoreCaps.checked = always || !!(value & kKeyLayout.ignoreCaps)
+    elIgnoreCaps.indeterminate = !!(value & kKeyLayout.ignoreCapsOnMac)
+  }
   if (elInPrivResistFp) { elInPrivResistFp.checked = !!(value & kKeyLayout.inPrivResistFp_ff) }
   if (elMapModifier) {
     elMapModifier.checked = !!(value & kKeyLayout.mapRightModifiers)
@@ -737,13 +751,14 @@ keyLayout.populateElement_ = (value: number): void => {
 }
 const onAlwaysIgnoreChange = (ev?: EventToPrevent): void => {
   const always = elAlwaysIgnore!.checked
-  BooleanOption_.ToggleDisabled_(elIgnoreIfAlt!, always)
-  BooleanOption_.ToggleDisabled_(elIgnoreIfNotASCII!, always)
-  BooleanOption_.ToggleDisabled_(elIgnoreCaps!, always)
+  elIgnoreIfAlt && BooleanOption_.ToggleDisabled_(elIgnoreIfAlt, always)
+  elIgnoreIfNotASCII && BooleanOption_.ToggleDisabled_(elIgnoreIfNotASCII, always)
+  elIgnoreCaps && BooleanOption_.ToggleDisabled_(elIgnoreCaps, always)
   if (!ev) { /* empty */ }
   else if (always) {
-    elIgnoreIfAlt!.checked = elIgnoreIfNotASCII!.checked = elIgnoreCaps!.checked = true
-    elIgnoreIfNotASCII!.indeterminate = elIgnoreCaps!.indeterminate = false
+    if (elIgnoreIfAlt) { elIgnoreIfAlt.checked = true }
+    if (elIgnoreIfNotASCII) { elIgnoreIfNotASCII.checked = true; elIgnoreIfNotASCII.indeterminate = false }
+    if (elIgnoreCaps) { elIgnoreCaps.checked = true; elIgnoreCaps.indeterminate = false }
   } else {
     const old = keyLayout.innerFetch_()
     if (typeof old === "number" && !(_lastKeyLayoutValue & kKeyLayout.alwaysIgnore)) {

@@ -99,7 +99,7 @@
           <textarea id="keyMappings" class="code" inputmode="text" data-model="Text" data-check=""
             placeholder="# Insert your preferred key mappings here."></textarea>
           <div class="info">
-            <span data-i="16_2">The related "</span><label data-for="#keyLayout:#alwaysIgnore,#ignoreIfNotASCII"
+            <span data-i="16_2">The related "</span><label data-for="#keyLayout:#alwaysIgnore"
                 class="ref-text name-of-related" role="link" for="alwaysIgnore">Always ignore keyboard layout</label><span
                 data-i="16_3"
               >" is </span><span class="status-of-related">enabled</span><span data-i="16_4"></span>
@@ -151,13 +151,7 @@ shortcut userCustomized1 command="goBack"
             data-converter="lower chars" class="code" autocomplete="off"
             /><input id="linkHintNumbers" type="text" data-model="NonEmptyText"
             data-converter="lower chars" class="code" style="display: none;" autocomplete="off" />
-          <div class="info">
-            <span data-i="16_2">The related "</span><label data-for="#filterLinkHints" for="filterLinkHints"
-                class="ref-text" role="link" data-i="37_2">Use link name</label><span data-i="16_3"
-              >" is </span><span class="status-of-related">enabled</span><span
-                data-i="16_4"></span><span data-i="semicolon">;</span><span data-i="NS">
-            </span><span data-i="nonEmpty">Delete all to reset this option.</span>
-          </div>
+          <div class="info" data-i="nonEmpty">Delete all to reset this option.</div>
         </td>
         <td class="help"><div class="help-inner" data-i="38" style="padding-top: 1px;">
           The characters placed next to each link after typing "f" to enter link-hint mode.
@@ -167,14 +161,7 @@ shortcut userCustomized1 command="goBack"
         <td class="caption" data-i="29">Default search engine</td>
         <td>
           <input id="searchUrl" type="text" inputmode="url" data-model="NonEmptyText" data-check="" autocomplete="off"/>
-          <div class="info">
-            <span data-i="16_2">The related "</span><label
-                data-for="#preferBrowserSearch" for="preferBrowserSearch"
-                class="ref-text" role="link" data-i="58_2">Prefer browser's engine</label><span data-i="16_3"
-              >" is </span><span class="status-of-related">enabled</span><span
-                data-i="16_4"></span><span data-i="semicolon">;</span><span data-i="NS">
-            </span><span data-i="nonEmpty">Delete all to reset this option.</span>
-          </div>
+          <div class="info" data-i="nonEmpty">Delete all to reset this option.</div>
         </td>
         <td class="help"><div class="help-inner line-input">
           <span data-i="30">Used when no search engine (or "</span><kbd>~</kbd><span data-i="31">") matched.</span>
@@ -240,7 +227,7 @@ key: https://c.com/$s/space=\s\ space_end
       </tbody>
       <tbody id="keyLayout" data-model="Number">
         <tr>
-          <td class="caption" rowspan="4" data-i="47">Keyboard layout rules</td>
+          <td class="caption" data-i="47">Keyboard layout rules</td>
           <td>
             <label class="booleanOption" tabindex="-1" aria-hidden="true">
               <input id="alwaysIgnore" type="checkbox" tabindex="-1" aria-hidden="true" />
@@ -248,45 +235,11 @@ key: https://c.com/$s/space=\s\ space_end
                 >Always ignore keyboard layout</span>
             </label>
           </td>
-          <td class="help" rowspan="2"><div class="help-inner line-help">
+          <td class="help"><div class="help-inner line-help">
             <div data-i="47_3">Please note this group of settings and <kbd>mapKey</kbd> directives
               can only take effect inside Vimium C.</div>
             <div data-i="47_4">
               "Ignoring" means to use the en-US QWERTY layout and ignore CapsLock status during recognizing keys.</div>
-          </div></td>
-        </tr>
-        <tr>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="ignoreIfAlt" type="checkbox" tabindex="-1" aria-hidden="true" />
-              <span data-i="48" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                >Ignore layout when holding down Alt (Option, &#8997;) key</span>
-            </label>
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="ignoreIfNotASCII" type="checkbox" tabindex="-1" aria-hidden="true" />
-              <span data-i="49" data-i2="49_2" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                >Ignore layout if a key is not located in 7-bit ASCII</span>
-            </label>
-          </td>
-          <td class="help"><div class="help-inner line-help" data-i="49_3">
-            If partially selected, only ignore layout for in-command shortcuts,
-            but not in default normal or insert modes.
-          </div></td>
-        </tr>
-        <tr>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="ignoreCaps" type="checkbox" tabindex="-1" aria-hidden="true" />
-              <span class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                  data-i="50">Ignore CapsLock status</span>
-            </label>
-          </td>
-          <td class="help"><div class="help-inner line-help" data-i="50_2">
-            If partially selected, only ignore CapsLock on macOS.
           </div></td>
         </tr>
       </tbody>
@@ -307,42 +260,7 @@ key: https://c.com/$s/space=\s\ space_end
           </div></td>
         </tr>
         <tr>
-          <td class="caption" rowspan="2" data-i="43">Miscellaneous options</td>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="smoothScroll" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
-              <span data-i="44" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                >Use Vimium C's smooth scrolling</span>
-            </label>
-          </td>
-        </tr>
-        <tr>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="filterLinkHints" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
-              <span data-i="44_2" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                >Use the link's name and characters for link-hint filtering</span>
-            </label>
-          </td>
-          <td class="help"><div class="help-inner line-help">
-            <span data-i="44_3">
-            In link-hint mode, this option lets you select a link by typing its text.
-            </span><a href="#" data-vim-url="vimium://wiki/Using-Link-Hints" data-i="help"
-                >Online help</a><span data-i="period">.</span>
-          </div></td>
-        </tr>
-        <tr>
-          <td class="caption"></td>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="mouseReachable" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
-              <span data-i="44_6" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                >Detect whether links are completely covered or not</span>
-            </label>
-          </td>
-        </tr>
-        <tr>
-          <td class="caption"></td>
+          <td class="caption" data-i="43">Miscellaneous options</td>
           <td>
             <label class="booleanOption" tabindex="-1" aria-hidden="true">
               <input id="grabBackFocus" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
@@ -358,20 +276,6 @@ key: https://c.com/$s/space=\s\ space_end
           <td class="caption"></td>
           <td>
             <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="regexFindMode" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
-              <span data-i="54" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                >Treat find queries as JavaScript regular expressions (RegExp)</span>
-            </label>
-          </td>
-          <td class="help"><div class="help-inner line-help">
-            <span data-i="55">Switch back to plain find mode by the "</span><kbd>\R</kbd><span data-i="56">"
-              escape sequence. There're also <kbd>\r, \i, \w</kbd> and so on.</span>
-          </div></td>
-        </tr>
-        <tr>
-          <td class="caption"></td>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
               <input id="hideHud" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean" />
               <span data-i="57" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
                 >Hide the Heads Up Display (HUD) in insert mode</span>
@@ -380,36 +284,6 @@ key: https://c.com/$s/space=\s\ space_end
           <td class="help"><div class="help-inner line-help">
             <span data-i="58">Hide "Insert mode" and "Readonly" tips on HUD;
                 "</span><kbd>enterInsertMode hideHUD=true</kbd><span data-i="58_1">" is also quiet.</span>
-          </div></td>
-        </tr>
-        <tr>
-          <td class="caption"></td>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="preferBrowserSearch" type="checkbox" tabindex="-1" aria-hidden="true" data-model="Boolean"
-                  data-permission="C87,F63" />
-              <span data-i="58_3" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                >Prefer the browser's default search engine</span>
-            </label>
-          </td>
-          <td class="help"><div class="help-inner line-help">
-            <span data-i="58_4">If simply search words, prefer the browser's default search engine. </span><span
-                data-i="22">See </span><a id="browserSettingsSearch" href="chrome://settings/search" target="_blank"
-                >chrome://settings/search</a><span data-i="period">.</span>
-          </div></td>
-        </tr>
-        <tr>
-          <td class="caption"></td>
-          <td>
-            <label class="booleanOption" tabindex="-1" aria-hidden="true">
-              <input id="autoDarkMode" type="checkbox" tabindex="-1" aria-hidden="true"
-                  data-model="Boolean" data-map="[0,1,2]" data-permission="C76,(prefers-color-scheme)" />
-              <span data-i="59" class="checkboxHint" role="checkbox" tabindex="0" aria-hidden="false"
-                >Auto switch between light and dark mode</span>
-            </label>
-          </td>
-          <td class="help"><div class="help-inner line-help" data-i="60">
-            Make UI follow your system's dark mode. If partially selected, UI will always be dark.
           </div></td>
         </tr>
         <tr>

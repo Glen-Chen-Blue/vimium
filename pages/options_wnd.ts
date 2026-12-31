@@ -317,13 +317,13 @@ optionsInitAll_ = function (): void {
   const onChange = (): void => {
     if (OnFirefox && (Build.MinFFVer >= FirefoxBrowserVer.MinMediaQueryListenersWorkInBg
           || CurFFVer_ > FirefoxBrowserVer.MinMediaQueryListenersWorkInBg - 1)) { /* empty */ }
-    else if (!useDarkQuery || !darkOpt.saved_) { /* empty */ }
+    else if (!useDarkQuery || (darkOpt && !darkOpt.saved_)) { /* empty */ }
     else { void post_(kPgReq.updateMediaQueries) }
     setTimeout(useLocalStyle, 34)
   }
-  const darkOpt = Option_.all_.autoDarkMode
+  const darkOpt = Option_.all_.autoDarkMode as typeof Option_.all_.autoDarkMode | undefined
   const useLocalStyle = (): void => {
-      const rawVal = darkOpt.readValueFromElement_()
+      const rawVal = darkOpt ? darkOpt.readValueFromElement_() : 2
       const val = rawVal === 2 ? !!darkMedia && darkMedia.matches : rawVal === 1
       if (VApi && VApi.z) {
         const root = VApi.y().r
@@ -358,7 +358,7 @@ optionsInitAll_ = function (): void {
   }
   // As https://bugzilla.mozilla.org/show_bug.cgi?id=1550804 said, to simulate color schemes, enable
   // https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Experimental_features#Color_scheme_simulation
-  darkOpt.onSave_ = onChange;
+  if (darkOpt) { darkOpt.onSave_ = onChange }
   (OnChrome ? (Build.MinCVer >= BrowserVer.MinMediaQuery$PrefersColorScheme
       || CurCVer_ > BrowserVer.MinMediaQuery$PrefersColorScheme - 1) : !OnEdge) ? nextTick_((): void => {
     if (OnFirefox && Build.MinFFVer < FirefoxBrowserVer.MinMediaQuery$PrefersColorScheme
@@ -366,7 +366,7 @@ optionsInitAll_ = function (): void {
       darkMedia = null
       return
     }
-    darkOpt.previous_ === 2 && void isVApiReady_.then(onChange)
+    (!darkOpt || darkOpt.previous_ === 2) && void isVApiReady_.then(onChange)
     darkMedia!.onchange = onChange
   }) : (darkMedia = null)
 
