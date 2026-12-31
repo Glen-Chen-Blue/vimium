@@ -6,7 +6,7 @@ import { browser_, getGroupId, getTabUrl, isTabMuted, Q_, Tabs_ } from "./browse
 import * as BgUtils_ from "./utils"
 import { convertToUrl_, lastUrlType_, createSearch_ } from "./normalize_urls"
 import { fixCharsInUrl_ } from "./parse_urls"
-import { transEx_ } from "./i18n"
+import { extTrans_, transEx_ } from "./i18n"
 import {
   MatchCacheManager_, RankingEnums, RegExpCache_, requireNormalOrIncognitoTabs_, TabEx, sync_queryTerms_,
   tabsInNormal, setupQueryTerms, clearTabsInNormal_, TimeEnums, WritableTabEx, ComputeRecency, ComputeRelevancy,
@@ -669,7 +669,7 @@ tabEngine = {
       suggestion.visit = visit ? visit + timeOffset
           : OnFirefox && (tab as Tab & {lastAccessed?: number}).lastAccessed || 0
       suggestion.s = tabId;
-      const gBadge = gInfo ? ` <span class="gb gc-${gInfo.color}">${cutTitle(gInfo.title || "Group")}</span>` : ""
+      const gBadge = gInfo ? ` <span class="gb gc-${gInfo.color}">${cutTitle(gInfo.title || extTrans_("groupName"))}</span>` : ""
       suggestion.label = `#${wndId}${id}${label && " " + label}${gBadge}`
       if (OnFirefox) {
         suggestion.favIcon = tab.favIconUrl;
@@ -1068,16 +1068,16 @@ tabGroupEngine = {
 
       if (curGroupId != null) {
         const curGroup = groups.find(g => g.id === curGroupId)
-        const curTitle = curGroup && curGroup.title || "(Untitled)"
+        const curTitle = curGroup && curGroup.title || extTrans_("untitledGroup")
         if (noFilter || match2_("ungroup remove out exit 移出 " + curTitle, "Ungroup from " + curTitle)) {
-          const title = `Ungroup from "${curTitle}"`
-          const desc = "Remove current tab from this group"
+          const title = extTrans_("ungroupTitle", curTitle)
+          const desc = extTrans_("ungroupDesc")
           const sug = new Suggestion("group", curTitle, "", title, get2ndArg, 10000) as CompletersNS.TabSuggestion
           sug.s = -1
           sug.v = ""
           sug.title = cutTitle(title)
           sug.textSplit = BgUtils_.escapeText_(desc)
-          sug.label = " [ungroup]"
+          sug.label = extTrans_("ungroupLabel")
           if (curGroup) { sug.level = " gc-" + curGroup.color }
           suggestions.push(sug)
         }
@@ -1090,7 +1090,7 @@ tabGroupEngine = {
       for (let idx = 0; idx < sortedGroups.length; idx++) {
         const g = sortedGroups[idx]
         const gTitle = g.title || ""
-        const displayTitle = gTitle || "(Untitled)"
+        const displayTitle = gTitle || extTrans_("untitledGroup")
         if (queryStr && gTitle.toLowerCase() === queryLower) {
           exactMatch = true
         }
@@ -1098,7 +1098,8 @@ tabGroupEngine = {
         if (noFilter || match2_(g.color, displayTitle)) {
           const count = tabCounts.get(g.id) || 0
           const sameWnd = g.windowId === curWnd
-          const meta = `${count} tab${count === 1 ? "" : "s"} \u00b7 ${g.color}${sameWnd ? "" : " \u00b7 other window"} · F2 rename · ⇧Enter focus`
+          const meta = extTrans_(count === 1 ? "singleGroupMeta" : "groupMeta", count,
+              g.color + (sameWnd ? "" : extTrans_("otherWindow")))
           const score = noFilter
               ? (sameWnd ? 5000 : 1000) - idx
               : (sameWnd ? 4000 : 2000)
@@ -1115,14 +1116,14 @@ tabGroupEngine = {
       }
 
       if (queryStr && !exactMatch) {
-        const title = `Create new group "${queryStr}"`
-        const desc = "Create a new tab group and move current tab into it"
+        const title = extTrans_("newGroupTitle", queryStr)
+        const desc = extTrans_("newGroupDesc")
         const sug = new Suggestion("group", queryStr, queryStr, title, get2ndArg, 100) as CompletersNS.TabSuggestion
         sug.s = -2
         sug.v = ""
         sug.title = BgUtils_.escapeText_(title)
         sug.textSplit = BgUtils_.escapeText_(desc)
-        sug.label = " [new]"
+        sug.label = extTrans_("newGroupLabel")
         suggestions.push(sug)
       }
 
@@ -1147,8 +1148,8 @@ timerEngine = {
       const parsed = queryStr ? parseTimerInput_(queryStr) : null
       if (parsed) {
         const durText = formatDuration_(parsed.durationSec)
-        const title = `Start timer: "${parsed.name}" (${durText})`
-        const desc = "Enter: start & remember preset"
+        const title = extTrans_("timerStartTitle", parsed.name, durText)
+        const desc = extTrans_("startDesc")
         const sug = new Suggestion("timer", queryStr, queryStr, title, get2ndArg, 10000) as CompletersNS.TabSuggestion
         sug.s = "" as unknown as CompletersNS.SessionId
         sug.v = ""
@@ -1167,20 +1168,20 @@ timerEngine = {
           sug.s = p.id as unknown as CompletersNS.SessionId
           sug.v = ""
           sug.title = cutTitle(p.name)
-          sug.textSplit = BgUtils_.escapeText_(`${durText} \u00b7 Enter: start \u00b7 Shift+Enter: forget`)
+          sug.textSplit = BgUtils_.escapeText_(extTrans_("presetHelp", durText))
           sug.label = ` [${durText}]`
           suggestions.push(sug)
         }
       }
       if (!suggestions.length) {
         const hintTitle = queryStr
-            ? `Invalid time "${queryStr}" \u2014 try e.g. "25m Focus", "90s Tea", "1h30m"`
-            : "Type duration & name, e.g. \"25m Focus\", \"10m Break\", \"90s Tea\""
+            ? extTrans_("invalidTime", queryStr)
+            : extTrans_("timerHint")
         const sug = new Suggestion("timer", "", "", hintTitle, get2ndArg, 1) as CompletersNS.TabSuggestion
         sug.s = "" as unknown as CompletersNS.SessionId
         sug.v = ""
         sug.title = BgUtils_.escapeText_(hintTitle)
-        sug.textSplit = BgUtils_.escapeText_("Formats: 25m, 90s, 1h30m, 2:30, or plain minutes like 15")
+        sug.textSplit = BgUtils_.escapeText_(extTrans_("timerFormats"))
         suggestions.push(sug)
       }
       matchedTotal = suggestions.length
@@ -1214,15 +1215,15 @@ activeTimerEngine = {
         if (noFilter || match2_(statusWord + " " + durText, t.name)) {
           const prefix = t.paused ? "\u23f8 " : "\u25b6 "
           const desc = t.paused
-              ? `${remText} paused (${durText}) \u00b7 Enter: resume \u00b7 Shift+Enter: cancel`
-              : `${remText} left (${durText}) \u00b7 Enter: pause \u00b7 Shift+Enter: cancel`
+              ? extTrans_("pausedHelp", remText, durText)
+              : extTrans_("runningHelp", remText, durText)
           const score = noFilter ? 5000 - idx : 4000 + getWordRelevancy_(statusWord, t.name)
           const sug = new Suggestion("activeTimer", t.name, durText, t.name, get2ndArg, score) as CompletersNS.TabSuggestion
           sug.s = t.id as unknown as CompletersNS.SessionId
           sug.v = ""
           sug.title = prefix + cutTitle(t.name)
           sug.textSplit = BgUtils_.escapeText_(desc)
-          sug.label = t.paused ? ` [paused ${remText}]` : ` [${remText}]`
+          sug.label = t.paused ? extTrans_("pausedLabel", remText) : ` [${remText}]`
           suggestions.push(sug)
         }
       }

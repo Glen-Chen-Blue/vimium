@@ -260,8 +260,6 @@ optionsInitAll_ = function (): void {
     nextTick_((el): void => { document.head!.appendChild(el) }, hcSt)
   }
 
-  !(Build.OS & kBOS.MAC) || Build.OS !== kBOS.MAC as number && PageOs_ ||
-  nextTick_((el): void => { el.textContent = "Cmd" }, $("#Ctrl"))
   for (let key in Option_.all_) {
     void Option_.all_[key as keyof AllowedOptions].onSave_()
   }
@@ -415,27 +413,8 @@ delayBinding_(Option_.all_.userDefinedCss.element_, "input", debounce_((): void 
   })
 }, 1200, null, 0))
 
-if (OnChrome && Build.MinCVer < BrowserVer.Min$Option$HasReliableFontSize
-    && CurCVer_ < BrowserVer.Min$Option$HasReliableFontSize) {
-  nextTick_(el => { el.classList.add("font-fix") }, $("select"))
-}
-
-export const noBlobSupport_cr_mv2_ = (autoReopenPage?: 1): boolean => {
-  const mayCrash = !Build.MV3 && OnChrome && Build.MinCVer < BrowserVer.MinExtOptionsOnStartupCanCreateBlobURLSafely
-      && CurCVer_ < BrowserVer.MinExtOptionsOnStartupCanCreateBlobURLSafely
-      && (Build.MinCVer >= BrowserVer.MinExtOptionsOnStartupMayCrashOnCreatingBlobURL
-          || CurCVer_ > BrowserVer.MinExtOptionsOnStartupMayCrashOnCreatingBlobURL - 1)
-      && !browser_.extension.getBackgroundPage
-  if (mayCrash && autoReopenPage) {
-    post_(kPgReq.reopenTab, { url: location.href.split("#")[0] + "#importButton", tabId: selfTabId_ })
-  }
-  return mayCrash
-}
-
 delayBinding_("#importButton", "click", (): void => {
-  const opt = $<HTMLSelectElement>("#importOptions");
-  opt.onchange ? opt.onchange(null as never)
-  : OnChrome && !Build.MV3 && noBlobSupport_cr_mv2_(1) || simulateClick_($("#settingsFile"))
+  simulateClick_($("#settingsFile"))
 }, "on")
 
 nextTick_((el0): void => {
@@ -467,16 +446,7 @@ document.addEventListener("keydown", (event): void => {
   } else if (event.keyCode !== kKeyCode.space) {
     if (!VApi || !VApi.z || "input textarea".includes(document.activeElement!.localName as string)) { return; }
     const key = VApi.r[3]({c: kChar.INVALID, e: event, i: event.keyCode, v: ""}, kModeId.NO_MAP_KEY)
-    if (key === "a-" + kChar.f12) {
-      let el2 = $<HTMLSelectElement>("#importOptions");
-      const oldSelected = el2.selectedIndex, callback = (): void => {
-        el2.onchange && el2.onchange(null as never)
-        el2.selectedIndex = oldSelected
-      }
-      $<HTMLOptionElement>("#recommendedSettings").selected = true;
-      el2.onchange != null ? callback() : setTimeout(callback, 100) && el2.click()
-    }
-    else if (key === "?") {
+    if (key === "?") {
       if (!Build.NDEBUG) {
         console.log('The document receives a "?" key which has been passed (excluded) by Vimium C,',
           "so open the help dialog.");

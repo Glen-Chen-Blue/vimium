@@ -371,21 +371,21 @@ set_requestHandlers([
     card.className = "card"
     const badge = createElement_("div")
     badge.className = "badge"
-    badge.textContent = "\u23f0 Timer Done \u00b7 \u6642\u9593\u5230"
+    badge.textContent = "⏰ " + chrome.i18n.getMessage("timerDone")
     const nameEl = createElement_("div")
     nameEl.className = "name"
     nameEl.textContent = req.n
     const metaEl = createElement_("div")
     metaEl.className = "meta"
-    metaEl.textContent = "Finished " + req.d + " countdown"
+    metaEl.textContent = chrome.i18n.getMessage("timerFinished", req.d)
     const acts = createElement_("div")
     acts.className = "acts"
     const btnRestart = createElement_("div")
     btnRestart.className = "btn pri"
-    btnRestart.textContent = "Restart (Enter)"
+    btnRestart.textContent = chrome.i18n.getMessage("timerRestart") + " (Enter)"
     const btnDismiss = createElement_("div")
     btnDismiss.className = "btn sec"
-    btnDismiss.textContent = "Dismiss (Esc)"
+    btnDismiss.textContent = chrome.i18n.getMessage("timerDismiss") + " (Esc)"
     acts.appendChild(btnRestart)
     acts.appendChild(btnDismiss)
     card.appendChild(badge)
@@ -402,7 +402,7 @@ set_requestHandlers([
       if (timerQueue_.length) {
         req = timerQueue_[0]
         nameEl.textContent = req.n
-        metaEl.textContent = "Finished " + req.d + " countdown"
+        metaEl.textContent = chrome.i18n.getMessage("timerFinished", req.d)
       } else {
         setupEventListener(0, "keydown", onKey, 1, 1)
         removeEl_s(host)

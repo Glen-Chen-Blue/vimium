@@ -2,9 +2,7 @@ import {
   CONST_, CurCVer_, helpDialogData_, IsEdg_, keyToCommandMap_, OnChrome, OnFirefox, inlineRunKey_
 } from "./store"
 import * as BgUtils_ from "./utils"
-import { browser_ } from "./browser"
 import { convertToUrl_ } from "./normalize_urls"
-import { extTrans_ } from "./i18n"
 
 type NoAliasInCNames<k extends kCName> =
     k extends `${string}activate${string}Mode${string}` | `${string}Unhover` | `${string}CS${string}`
@@ -14,7 +12,7 @@ type NoAliasInCNames<k extends kCName> =
 
 // eslint-disable-next-line no-var
 let html_: [string, string] | null = null
-let i18n_: Map<keyof typeof import("../i18n/zh/help_dialog.json"), string>
+let i18n_: Map<keyof typeof import("../i18n/zh_TW/help_dialog.json"), string>
 const descriptions_ = new Map<kCName, [/** description */ string, /** parameters */ string]>()
 
 const parseHTML = (template: string): [string, string] => {
@@ -52,11 +50,6 @@ const parseHTML = (template: string): [string, string] => {
       homePage: CONST_.HomePage_,
       version: CONST_.VerName_,
       release: convertToUrl_("vimium://release"),
-      reviewPage: OnFirefox
-          ? GlobalConsts.FirefoxAddonPrefix + "vimium-c/reviews/?src=external-help-dialog"
-          : (OnChrome && IsEdg_
-              ? GlobalConsts.EdgStorePage : GlobalConsts.ChromeWebStorePage).replace("$id", () => browser_.runtime.id),
-      webStore: i18n_.get(OnFirefox ? "addons" : IsEdg_ ? "edgestore" : "webstore"),
       browserHelp: OnFirefox ? GlobalConsts.FirefoxHelp as string
           : OnChrome && IsEdg_ ? GlobalConsts.EdgHelp
           : GlobalConsts.ChromeHelp
@@ -88,7 +81,6 @@ export const render_ = (isOptionsPage: boolean, showNames: boolean | null | unde
     const title2 = isOptionsPage ? " " + i18n_.get("cmdList") : ""
     const result = BgUtils_.safer_<Dict<string>>({
       title2: title2 && (title2.includes(" ", 1) ? title2 : title2.trimLeft()),
-      name2: " - " + (extTrans_("name") as string).split(" - ")[1],
       tip: showNames && i18n_.get("tipClickToCopy") || "",
       lbPad: showNames ? '\n\t\t<tr><td class="HelpTd TdBottom">&#160;</td></tr>' : ""
     });
@@ -269,7 +261,7 @@ const commandHTML_ = (isAdvanced: boolean, bindings: string, description: string
     return html + "</td>\n</tr>\n";
 }
 
-type HelpI18nKey = keyof typeof import("../i18n/zh/help_dialog.json")
+type HelpI18nKey = keyof typeof import("../i18n/zh_TW/help_dialog.json")
 type CompactEntry = readonly [descKey: HelpI18nKey, cmds: readonly NoAliasInCNames<kCName>[]]
 
 const compactGroups_: {

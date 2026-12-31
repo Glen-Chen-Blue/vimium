@@ -1,11 +1,11 @@
 import {
   CurCVer_, CurFFVer_, OnChrome, OnEdge, OnFirefox, $, import2_, OnSafari, enableNextTick_, isVApiReady_, kReadyInfo,
-  simulateClick_, ValidFetch, post_, prevent_, escapeAllForRe_
+  simulateClick_, post_, prevent_, escapeAllForRe_
 } from "./async_bg"
 import { bgSettings_, AllowedOptions, ExclusionRulesOption_, Option_, oTrans_, getSettingsCache_ } from "./options_base"
 import { exportBtn_, saveBtn_ } from "./options_defs"
 import { manifest_ } from "./options_permissions";
-import { ElementWithDelay, delayed_task, clear_delayed_task, onHash_, noBlobSupport_cr_mv2_ } from "./options_wnd"
+import { ElementWithDelay, delayed_task, clear_delayed_task, onHash_ } from "./options_wnd"
 import { kPgReq } from "../background/page_messages"
 
 const kSettingsToUpgrade_: readonly SettingsNS.LocalSettingNames[] = [
@@ -13,10 +13,6 @@ const kSettingsToUpgrade_: readonly SettingsNS.LocalSettingNames[] = [
 ]
 
 const createURLSafe = (text: string): string => {
-  if (OnChrome && !Build.MV3 && noBlobSupport_cr_mv2_()) {
-    text = btoa(String.fromCharCode.apply(String, new TextEncoder().encode(text) as ArrayLike<number> as number[]))
-    return "data:application/json;base64," + text
-  }
   const blob = new Blob([text], { type: "application/json", endings: "native" })
   return URL.createObjectURL(blob)
 }
@@ -246,22 +242,22 @@ function decodeStrOption (new_value: string | string[]): string {
   })
 }
 
-async function _importSettings(time: number, new_data: ExportedSettings, is_recommended?: boolean): Promise<void> {
+async function _importSettings(time: number, new_data: ExportedSettings, reset?: boolean): Promise<void> {
   let env = new_data.environment, plat = env && env.platform || ""
     , raw_ext_ver = (env && env.extension && env.extension + "" || "")
     , ext_ver = parseFloat(raw_ext_ver || 0) || 0
     , ext_ver_f = ext_ver > 1 ? raw_ext_ver.split(".", 2).join(".") as `${number}.${number}` : "" as const
     , newer = ext_ver > parseFloat(manifest_.version)
   plat && (plat = ("" + plat).slice(0, 10));
-  if (!confirm(oTrans_("confirmImport", [
-        oTrans_(is_recommended !== true ? "backupFile" : "recommendedFile"),
+  if (!confirm(reset ? oTrans_("confirmReset") : oTrans_("confirmImport", [
+        oTrans_("backupFile"),
         ext_ver_f ? oTrans_("fileVCVer").replace("*", ext_ver_f) : "", // lgtm [js/incomplete-sanitization]
         (ext_ver_f ? oTrans_("fileVCVer_2").replace("*", ext_ver_f) : "" // lgtm [js/incomplete-sanitization]
           ) + (newer ? oTrans_("fileVCNewer") : ""),
         plat ? oTrans_("filePlatform", [oTrans_(plat as "win" | "mac") || plat[0].toUpperCase() + plat.slice(1)])
           : oTrans_("commonPlatform"),
         time ? oTrans_("atTime", [formatDate_(time)]) : oTrans_("before")]))) {
-    VApi && VApi.h(kTip.raw, 0, oTrans_("cancelImport"))
+    if (!reset && VApi) { VApi.h(kTip.raw, 0, oTrans_("cancelImport")) }
     return;
   }
   const now = new Date()
@@ -299,7 +295,7 @@ async function _importSettings(time: number, new_data: ExportedSettings, is_reco
   if (time > 10000) {
     console.info("load settings saved at %c%s%c.", "color:darkblue", formatDate_(time), "color:auto")
   } else {
-    console.info("load the settings:", is_recommended ? "recommended." : "saved before.")
+    console.info("load the settings:", reset ? "defaults." : "saved before.")
   }
 
   const delKeys = (keys: string): void => keys.split(/\s+/g).forEach(k => k && delete new_data[k])
@@ -446,13 +442,13 @@ async function _importSettings(time: number, new_data: ExportedSettings, is_reco
   if (node) { // reload help dialog
     showHelp("force")
   }
-  if (VApi) { VApi.h(kTip.raw, 0, oTrans_("importOK")) }
+  if (VApi) { VApi.h(kTip.raw, 0, oTrans_(reset ? "resetOK" : "importOK")) }
 }
 
-function importSettings_(time: number | string | Date, data: string, is_recommended?: boolean): void {
+function importSettings_(time: number | string | Date, data: string, reset?: boolean): void {
   let new_data: ExportedSettings | null = null, e: Error | null = null, err_msg = "";
   try {
-    let d = parseJSON_(is_recommended ? data : data.replace(<RegExpG> /\xa0/g, " "));
+    let d = parseJSON_(data.replace(<RegExpG> /\xa0/g, " "));
     if (d instanceof Error) { e = d; }
     else if (!d) { err_msg = oTrans_("notJSON"); }
     else { new_data = d; }
@@ -476,7 +472,7 @@ function importSettings_(time: number | string | Date, data: string, is_recommen
   const t2 = time, d2 = new_data
   void promisedChecker.then((): void => {
     // eslint-disable-next-line @typescript-eslint/no-misused-promises
-    setTimeout(_importSettings, 17, t2, d2, is_recommended);
+    setTimeout(_importSettings, 17, t2, d2, reset);
   });
 }
 
@@ -499,30 +495,9 @@ fileInput.onchange = function (this: HTMLInputElement): void {
   reader.readAsText(file);
 };
 
-const importTypeSelect = $<HTMLSelectElement>("#importOptions")
-importTypeSelect.onclick = null as never
-importTypeSelect.onchange = function (this: HTMLSelectElement): void {
-  $("#importButton").focus();
-  if (this.value === "exported") {
-    if (!(OnChrome && !Build.MV3 && noBlobSupport_cr_mv2_(1))) {
-      simulateClick_(fileInput)
-    }
-    return;
-  }
-  const recommended = "../settings-template.json";
-  if (!OnChrome || Build.MinCVer >= BrowserVer.MinFetchExtensionFiles
-      || CurCVer_ >= BrowserVer.MinFetchExtensionFiles) {
-    void (fetch as ValidFetch)(recommended).then(r => r.text()).then(t => importSettings_(0, t, true))
-    return;
-  }
-  const req = new XMLHttpRequest();
-  req.open("GET", recommended, true);
-  req.responseType = "text";
-  req.onload = function (this: XMLHttpRequest): void {
-    return importSettings_(0, this.responseText, true);
-  };
-  req.send();
-};
+$("#resetOptions").onclick = (): void => {
+  importSettings_(0, '{"name":"Vimium C"}', true)
+}
 
 delayed_task && (function () {
   const arr = delayed_task

@@ -29,14 +29,10 @@ jobs:
         run: npm ci
 
       - name: Run custom regression tests
-        run: node --test tests/unit/custom.test.js
+        run: npm test
 
-      - name: Typecheck and build Chrome MV3 dist
-        run: npm run tsc && BUILD_BTypes=1 BUILD_MinCVer=102 BUILD_NeedCommit=0 npx gulp dist
-
-      - name: Zip dist folder
-        run: |
-          (cd dist && zip -r ../vimium-c-chrome-dist.zip .)
+      - name: Typecheck, build and verify Chrome MV3 ZIP
+        run: npm run package
 
       - name: Publish to GitHub Release (latest)
         env:
@@ -54,7 +50,7 @@ jobs:
           ### How to install / update
           1. Download \`vimium-c-chrome-dist.zip\` and unzip it into a folder (e.g. \`vimium-dist\`).
           2. Open \`chrome://extensions\`, enable **Developer mode**, click **Load unpacked**, and select that folder.
-          3. On future updates, overwrite the folder with the new zip contents and click **Reload (↻)**."
+          3. On updates, replace the contents of that same folder, click **Reload (↻)** and refresh open pages."
 
           git tag -f latest "$GITHUB_SHA"
           git push -f origin latest

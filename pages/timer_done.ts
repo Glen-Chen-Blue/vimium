@@ -3,16 +3,21 @@
   const win = globalThis as any
   const doc = win.document
   const params = new win.URLSearchParams(location.search)
-  const name: string = params.get("name") || "Timer"
+  const msg = win.chrome.i18n.getMessage
+  const name: string = params.get("name") || msg("timerName")
   const dur: string = params.get("dur") || ""
   const noteId: string = params.get("note") || ""
 
-  doc.title = "\u23f0 " + name + " \u2014 Timer Done!"
+  doc.documentElement.lang = msg("lang1") ? "zh-TW" : "en"
+  doc.title = "\u23f0 " + name + " \u2014 " + msg("timerDone")
+  doc.getElementById("done").textContent = msg("timerDone")
+  doc.getElementById("restart").firstChild.data = msg("timerRestart")
+  doc.getElementById("dismiss").firstChild.data = msg("timerDismiss")
   const nameEl = doc.getElementById("name")
   const metaEl = doc.getElementById("meta")
   if (nameEl) { nameEl.textContent = name; nameEl.title = name }
   if (metaEl) {
-    metaEl.textContent = dur ? ("Finished " + dur + " countdown") : "Countdown finished"
+    metaEl.textContent = dur ? msg("timerFinished", dur) : msg("timerDone")
   }
 
   let audioCtx: any = null

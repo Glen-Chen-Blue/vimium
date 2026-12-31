@@ -1,5 +1,5 @@
 {
-  "author": "gdh1995@qq.com",
+  "author": "Glen-Chen-Blue (based on Vimium C by Gong Dahan)",
   "action": {
     "default_icon": {
       "19": "icons/enabled_19.png",
@@ -73,7 +73,7 @@
   },
   "default_locale": "en",
   "description": "__MSG_description__",
-  "homepage_url": "https://github.com/gdh1995/vimium-c",
+  "homepage_url": "https://github.com/Glen-Chen-Blue/vimium",
   "host_permissions": [
     "<all_urls>"
   ],
@@ -119,7 +119,6 @@
     "webNavigation"
   ],
   "short_name": "Vimium C",
-  "update_url": "https://clients2.google.com/service/update2/crx",
   "version": "2.13.3",
   "version_name": "2.13.3",
   "web_accessible_resources": [ {

@@ -612,7 +612,7 @@ FProto[kToS] = myToStr
 DocCls.open = myDocOpen
 DocCls.write = myDocWrite
 
-      }).toString() + ")();" /** need "toString()": {@link ../scripts/dependencies.js#patchExtendClick} */
+      }).toString() + ")();"
 
 // #endregion injected code
 

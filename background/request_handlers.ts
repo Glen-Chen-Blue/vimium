@@ -22,7 +22,7 @@ import {
   getTimersState_, startTimer_, toggleActiveTimer_, cancelActiveTimer_, deleteTimerPreset_, parseTimerInput_,
   consumeTimerAlert_
 } from "./timers"
-import { contentI18n_, extTrans_, i18nReadyExt_, loadContentI18n_, transPart_, trans_ } from "./i18n"
+import { extTrans_, contentI18n_, loadContentI18n_, transPart_, trans_ } from "./i18n"
 import { keyRe_, makeCommand_ } from "./key_mappings"
 import {
   sendFgCmd, replaceCmdOptions, onConfirmResponse, executeCommand, portSendFgCmd, executeExternalCmd, runNextCmdBy,
@@ -524,10 +524,10 @@ set_reqH_([
       if (OnChrome && browser_.tabGroups && typeof sId === "number" && sId >= 0) {
         void Q_(Tabs_.query, {}).then((tabs): void => {
           const tabIds = (tabs || []).filter(t => getGroupId(t) === sId).map(t => t.id)
-          if (!tabIds.length) { showHUD("Group is already empty"); return }
+          if (!tabIds.length) { showHUD(extTrans_("groupEmpty")); return }
           Tabs_.ungroup(tabIds, (): void => {
             const err = runtimeError_()
-            showHUD(err ? "Failed to dissolve group" : `Dissolved group "${url || "(Untitled)"}"`)
+            showHUD(err ? extTrans_("dissolveError") : extTrans_("groupDissolved", url || extTrans_("untitledGroup")))
           })
         })
       } else {
@@ -576,14 +576,7 @@ set_reqH_([
     performFind()
   },
   /** kFgReq.framesGoBack: */ _AsReqH<kFgReq.framesGoBack>(framesGoBack),
-  /** kFgReq.i18n: */ (_, port, msgId): FgRes[kFgReq.i18n] | Port => {
-    if (Build.MV3 && Build.MinCVer < BrowserVer.MinBg$i18n$$getMessage$InMV3 && i18nReadyExt_ !== 1) {
-      (extTrans_("name") as Promise<string>).then((): void => {
-        loadContentI18n_ && loadContentI18n_()
-        sendResponse(port, msgId, contentI18n_)
-      })
-      return port
-    }
+  /** kFgReq.i18n: */ (): FgRes[kFgReq.i18n] => {
     loadContentI18n_ && loadContentI18n_()
     return contentI18n_
   },
@@ -708,7 +701,7 @@ set_reqH_([
   /** kFgReq.tabGroup: */ (req: FgReq[kFgReq.tabGroup], port: Port): void => {
     set_cPort(findCPort(port)!)
     if (!OnChrome || !browser_.tabGroups) {
-      showHUD("Tab groups are not supported")
+      showHUD(extTrans_("unsupportedGroups"))
       return
     }
     const doAction = (tab: Tab): void => {
@@ -720,40 +713,40 @@ set_reqH_([
           if (!target) { throw new Error("Group no longer available") }
           if (req.a === "rename") {
             await browser_.tabGroups.update(g, { title: (req.t || "").trim() })
-            showHUD("Renamed group")
+            showHUD(extTrans_("groupRenamed"))
           } else {
             await browser_.tabGroups.update(g, { collapsed: false })
             selectTab(target.id, selected => {
-              if (runtimeError_() || !selected) { showHUD("Failed to switch group"); return }
+              if (runtimeError_() || !selected) { showHUD(extTrans_("groupSwitchError")); return }
               selectWndIfNeed(selected)
             })
           }
-        }).catch(() => { showHUD("Failed to update or switch group") })
+        }).catch(() => { showHUD(extTrans_("groupUpdateError")) })
       } else if (g === -1) {
         Tabs_.ungroup(tab.id, (): void => {
           const err = runtimeError_()
-          showHUD(err ? "Failed to ungroup tab" : "Removed tab from group")
+          showHUD(err ? extTrans_("ungroupError") : extTrans_("ungroupedTab"))
         })
       } else if (g >= 0 && g === getGroupId(tab)) {
-        showHUD("Already in this group")
+        showHUD(extTrans_("alreadyGrouped"))
       } else if (tab.pinned) {
-        showHUD("Pinned tabs cannot be grouped")
+        showHUD(extTrans_("cannotGroupPinned"))
       } else if (g === -2) {
         const title = (req.t || "").trim()
         void Tabs_.group({ tabIds: tab.id, createProperties: { windowId: tab.windowId } }).then((newGroupId): void => {
           if (title) {
             void browser_.tabGroups.update(newGroupId, { title }).then((): void => {
-              showHUD(`Created group "${title}"`)
-            }, (): void => { showHUD("Group created, but naming failed") })
+              showHUD(extTrans_("groupCreatedNamed", title))
+            }, (): void => { showHUD(extTrans_("groupNamingError")) })
           } else {
-            showHUD("Created new tab group")
+            showHUD(extTrans_("groupCreated"))
           }
-        }, (): void => { showHUD("Failed to create tab group") })
+        }, (): void => { showHUD(extTrans_("createGroupError")) })
       } else {
         void Tabs_.group({ tabIds: tab.id, groupId: g }).then((): void => {
           const label = req.t ? `"${req.t}"` : `#${g}`
-          showHUD(`Moved tab to group ${label}`)
-        }, (): void => { showHUD("Failed to move tab to group") })
+          showHUD(extTrans_("tabMoved", label))
+        }, (): void => { showHUD(extTrans_("groupTabError")) })
       }
     }
     const tabId = port && port.s.tabId_ >= 0 ? port.s.tabId_ : curTabId_
@@ -783,7 +776,7 @@ set_reqH_([
             void startTimer_(preset.name, preset.durationSec)
           } else {
             const parsed = parseTimerInput_(req.t || "")
-            parsed ? void startTimer_(parsed.name, parsed.durationSec) : showHUD("Invalid timer duration")
+            parsed ? void startTimer_(parsed.name, parsed.durationSec) : showHUD(extTrans_("invalidDuration"))
           }
         })
       } else {
@@ -791,7 +784,7 @@ set_reqH_([
         if (parsed) {
           void startTimer_(parsed.name, parsed.durationSec)
         } else {
-          showHUD("Invalid timer format (try e.g. 25m Focus)")
+          showHUD(extTrans_("invalidFormat"))
         }
       }
     }

@@ -307,7 +307,7 @@ set_bgC_([
       void getTimersState_().then((state): void => {
         if (!state.active.length) {
           port && set_cPort(port)
-          showHUD("No active timers")
+          showHUD(extTrans_("noTimers"))
           return
         }
         port && set_cPort(port)
@@ -1060,7 +1060,7 @@ set_bgC_([
       showHUD(message)
       resolve(1)
     }, (err: Error): void => {
-      showHUD(err.message || "Tab operation failed")
+      showHUD(err.message || extTrans_("tabOperationError"))
       resolve(0)
     })
   },
@@ -1077,8 +1077,8 @@ set_bgC_([
     }
     const clamped = Math.min(max, Math.max(min, target))
     const finalSpeed = setMediaSpeed_(clamped)
-    const suffix = finalSpeed <= min && target < min ? " (min)" : finalSpeed >= max && target > max ? " (max)" : ""
-    showHUD(`Speed: ${finalSpeed}x${suffix}`)
+    const suffix = finalSpeed <= min && target < min ? extTrans_("speedMin") : finalSpeed >= max && target > max ? extTrans_("speedMax") : ""
+    showHUD(extTrans_("mediaSpeed", `${finalSpeed}x${suffix}`))
     resolve(1)
   }
 ])

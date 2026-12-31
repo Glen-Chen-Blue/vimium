@@ -18,11 +18,11 @@ export const tailSedKeysRe_ = <RegExpOne> /\|([\w\x80-\ufffd]{1,8}|(,|%2[cC])[\w
 const KnownPages_ = ["blank", "newtab", "options", "show"]
 const kOpts = "options.html"
 const RedirectedUrls_: SafeDict<string> = { __proto__: null as never,
-  about: "", changelog: "/RELEASE-NOTES.md", help: "/wiki", home: "", license: "/LICENSE.txt",
+  about: "", changelog: "/releases/tag/latest", help: "/wiki", home: "", license: "/LICENSE.txt",
   option: kOpts, permissions: "/PRIVACY-POLICY.md#permissions-required", policy: "/PRIVACY-POLICY.md",
   action: kOpts, popup: kOpts, preference: kOpts, preferences: kOpts,
   privacy: "/PRIVACY-POLICY.md#privacy-policy", profile: kOpts, profiles: kOpts,
-  readme: "#readme", release: "/RELEASE-NOTES.md", releases: "/RELEASE-NOTES.md", "release-notes": "/RELEASE-NOTES.md",
+  readme: "#readme", release: "/releases/tag/latest", releases: "/releases/tag/latest", "release-notes": "/releases/tag/latest",
   setting: kOpts, settings: kOpts, wiki: "/wiki"
 }
 
@@ -263,9 +263,9 @@ export const formatVimiumUrl_ = (fullPath: string, partly: boolean, vimiumUrlWor
   if (!(<RegExpOne> /\.\w+$/).test(path)) {
     path = path.toLowerCase();
     if ((tempStr = RedirectedUrls_[path]) != null) {
-      (path === "release" || path === "releases") && (tempStr += "#v" + CONST_.VerCode_.replace(<RegExpG> /\D/g, ""))
       tempStr = path = !tempStr || tempStr[0] === "/" || tempStr[0] === "#"
-        ? CONST_.HomePage_ + (tempStr.includes(".") ? "/blob/master" + tempStr : tempStr)
+        ? tempStr === "/wiki" ? "https://github.com/gdh1995/vimium-c/wiki"
+          : CONST_.HomePage_ + (tempStr.includes(".") ? "/blob/main" + tempStr : tempStr)
         : tempStr;
     } else if (path === "newtab") {
       return newTabUrl_f

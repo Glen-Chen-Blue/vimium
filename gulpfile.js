@@ -7,7 +7,7 @@ var newer = require("gulp-newer");
 var osPath = require("path");
 var {
   getGitCommit, readJSON, writeJSON, readFile, patchTSNamespace, logFileSize, addMetaData,
-  patchExtendClick: _patchExtendClick, BrowserType, fill_global_defs, replace_global_defs,
+  BrowserType, fill_global_defs, replace_global_defs,
   loadTerserConfig: _loadTerserConfig, skip_declaring_known_globals,
 } = require("./scripts/dependencies");
 var gulpUtils = require("./scripts/gulp-utils")
@@ -28,6 +28,7 @@ var ignoreHeaderChanges = process.env.IGNORE_HEADER_CHANGES !== "0";
 var onlyTestSize = false;
 /** @type {chrome.runtime.Manifest} */
 var manifest = readJSON("manifest.json", true);
+Object.assign(process.env, { BUILD_BTypes: '1', BUILD_MV3: '1', BUILD_MinCVer: manifest.minimum_chrome_version, BUILD_EdgeC: '0' })
 var compilerOptions = loadValidCompilerOptions("scripts/gulp.tsconfig.json");
 var jsmin_status = [false, false, false, false, false];
 var buildOptionCache = Object.create(null);
@@ -46,7 +47,6 @@ const JSON_TO_JS = ["i18n/*/options.json", "i18n/*/action.json"]
 var CompileTasks = {
   background: ["background/*.ts", "background/*.d.ts"],
   content: [["content/*.ts", "lib/*.ts", "!" + POLYFILL_FILE, "!lib/injector.ts", "!lib/simple_eval.ts"]
-              .concat(getBuildItem("MV3") ? [] : ["!*/extend_click_vc.*"])
       , "lib/*.d.ts", {module: "distES6"}],
   front: [["front/*.ts", has_polyfill ? POLYFILL_FILE : "!" + POLYFILL_FILE
             , "lib/injector.ts", "lib/simple_eval.ts"], ["lib/base.omni.d.ts"], { inBatch: false }],
@@ -63,17 +63,24 @@ var Tasks = {
   "build/pages": ["build/options", "build/show", "build/others"],
   "static/minify-js": function() {
     const path = ["lib/math_parser*.js", "lib/viewer*.js"];
-    getBuildItem("MV3") && path.push("background/worker.js")
+    path.push("background/worker.js")
     if (!getBuildItem("NDEBUG")) {
       return copyByPath(path);
     }
     return minifyJSFiles(path, ".", { base: "." });
   },
   "static/json": function() {
-    const path = ["_locales/*/messages.json", "settings-template.json", "i18n/**/*.json", "!" + LOCALES_EN]
-    if (getBuildItem("BTypes") === BrowserType.Firefox) {
-      path.push("!_locales/zh_CN/**")
+    // Old builds can leave empty locale folders; Chrome requires messages.json in every one.
+    for (const root of ["_locales", "i18n"]) {
+      const dir = osPath.join(DEST, root)
+      if (!fs.existsSync(dir)) { continue }
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name === "en" || entry.name === "zh_TW") { continue }
+        const path = osPath.join(dir, entry.name)
+        if (!fs.readdirSync(path).length) { fs.rmdirSync(path) }
+      }
     }
+    const path = ["_locales/*/messages.json", "i18n/**/*.json", "!" + LOCALES_EN]
     if (!getBuildItem("NDEBUG")) {
       return copyByPath(path);
     }
@@ -102,7 +109,6 @@ var Tasks = {
   },
   "minify-html": function() {
     const arr = ["front/*.html", "pages/*.html", "!*/vomnibar.html"];
-    if (!getBuildItem("MV3")) { arr.push("!*/offscreen.html") }
     if (!getBuildItem("NDEBUG")) { return copyByPath(arr) }
     return copyByPath(arr, file => { ToBuffer(file, require("html-minifier").minify(ToString(file), {
       collapseWhitespace: true,
@@ -248,155 +254,11 @@ var Tasks = {
   },
   "min/others": ["min/pages", "min/omni", "min/misc"],
   _manifest: function(cb) {
-    const mv3 = !!getBuildItem("MV3")
-    const manifest_v2 = readJSON("./manifest.v2.json")
-    var minVer = getBuildItem("MinCVer"), browser = getBuildItem("BTypes");
-    minVer = minVer ? (minVer | 0) : 0;
-      if (mv3 && browser === BrowserType.Firefox) { manifest.background = manifest_v2.background }
-      for (const key of Object.keys(manifest_v2)) {
-          const val = manifest_v2[key]
-          if (mv3) { /* empty */ }
-          else if (key.endsWith("[]") && val instanceof Array) {
-            const old = manifest[key.slice(0, -2)]
-            for (const item of val) {
-              if (item[0] === "-") {
-                let found = old.indexOf(item.slice(1)); found >= 0 && old.splice(found, 1)
-              } else {
-                old.includes(item) || old.push(item)
-              }
-            }
-          } else if (key.endsWith("{}") && val instanceof Object) {
-            const old = manifest[key.slice(0, -2)]
-            for (const [key, subVal] of Object.entries(val)) {
-              if (key[0] === "-") {
-                if (subVal != null) { throw Error("Invalid: " + JSON.stringify(val))}
-                delete old[key.slice(1)]
-              } else {
-                old[key] = subVal
-              }
-            }
-          } else {
-            val != null ? (manifest[key] = val) : delete manifest[key]
-          }
-      }
-      for (const key of ["content_scripts"]) {
-          manifest[key].splice(1, manifest[key].length - 1)
-          if (!mv3) {
-            for (const item of manifest[key]) { delete item.match_origin_as_fallback }
-          } else if (browser === BrowserType.Chrome && minVer >= /* BrowserVer.MinCSAcceptWorldInManifest */ 111) {
-            const cs = structuredClone(manifest[key][0])
-            cs.js = ["content/extend_click_vc.js"]
-            cs.world = "MAIN"
-            manifest[key].push(cs)
-          }
-      }
-    if (!(browser & BrowserType.Chrome)) {
-      delete manifest.minimum_chrome_version;
-      delete manifest.key;
-      delete manifest.update_url;
-    } else if (minVer && minVer < 999) {
-      manifest.minimum_chrome_version = "" + (minVer | 0);
-    }
-    if ((browser & BrowserType.Firefox
-          || !mv3 && browser & BrowserType.Chrome && minVer < /* BrowserVer.MinZeroAsPrefixInVersionNumber */ 42)
-        && manifest.version.includes(".0")) {
-      browser === BrowserType.Firefox || manifest.version_name || (manifest.version_name = manifest.version)
-      manifest.version = manifest.version.replace(/\.0+/g, ".").replace(/\.+$/, "")
-    }
-    if (!locally && browser === BrowserType.Chrome && mv3) {
+    if (!locally) {
       const id = process.env.GITHUB_SHA || getGitCommit() || "local"
       manifest.version_name = `${manifest.version} Custom · ${id.slice(0, 7)}`
     }
-    if (browser & BrowserType.Edge) {
-      manifest.name = "Vimium C";
-    }
-    if (getBuildItem("EdgeC")) {
-      delete manifest.key;
-      delete manifest.update_url;
-    }
-    const permissions = manifest.permissions
-    if (!(browser & BrowserType.Chrome)) {
-      for (const i of "favicon offscreen tabGroups".split(" ")) {
-        permissions.splice((permissions.indexOf(i) + 1 || permissions.length + 1) - 1, 1)
-      }
-      delete manifest.optional_host_permissions
-    }
-    let optional = manifest.optional_permissions
-    if (browser === BrowserType.Firefox) {
-      delete manifest.background.persistent;
-      for (const i of manifest.web_accessible_resources || []) { delete i.use_dynamic_url }
-      for (const i of manifest.content_scripts || []) { delete i.match_origin_as_fallback }
-      mv3 && manifest.action && (manifest.action.default_area = "navbar")
-    }
-    if (optional && !(browser & BrowserType.Firefox)) {
-      optional = optional.filter(i => { return i !== "cookies" })
-    }
-    if (browser === BrowserType.Chrome) {
-      delete manifest.browser_specific_settings;
-    } else {
-      permissions.splice((permissions.indexOf("contentSettings") + 1 || permissions.length + 1) - 1, 1)
-    }
-    if (optional && !(browser & BrowserType.Chrome)) {
-        optional = optional.filter(i => {
-          return !i.includes("chrome:") && i !== "downloads.shelf" && i !== "contentSettings"
-        })
-    } else if (optional && minVer >= /* MinNoDownloadBubbleFlag */ 117) {
-      optional = optional.filter(i => i !== "downloads.shelf")
-    }
-    if (!getBuildItem("OnBrowserNativePages")) {
-      optional = optional.filter(i => { return !i.includes("chrome:") })
-      let hosts = manifest.host_permissions
-      hosts && (hosts = hosts.filter(i => { return !i.includes("chrome:") }),
-          hosts.length ? manifest.host_permissions = hosts : delete manifest.host_permissions)
-      hosts = manifest.optional_host_permissions
-      hosts && (hosts = hosts.filter(i => { return !i.includes("chrome:") }),
-          hosts.length ? manifest.optional_host_permissions = hosts : delete manifest.optional_host_permissions)
-    }
-    if (!(browser & BrowserType.Chrome) || browser !== BrowserType.Chrome && !locally || minVer < 35) {
-      delete manifest.offline_enabled;
-    }
-    if (browser === BrowserType.Chrome) {
-      if (minVer >= /** BrowserVer.MinOptionsUI */ 40) {
-        delete manifest.options_page
-      }
-    }
-    if (locally ? !(browser & BrowserType.Chrome) : browser !== BrowserType.Chrome) {
-      if (!(browser & BrowserType.Edge)) {
-        delete manifest.options_page;
-      }
-      if (browser === BrowserType.Safari) {
-        manifest.options_ui && delete manifest.options_ui.open_in_tab
-      }
-      if (browser === BrowserType.Firefox) {
-        delete manifest.version_name
-      }
-      for (const item of manifest.web_accessible_resources || []) {
-        const matches = typeof item === "object" && item.matches || [], i = matches.indexOf("chrome-extension://*/*")
-        if (i >= 0) { matches.splice(i, 1) }
-      }
-    }
-    if (browser & BrowserType.Firefox) {
-        var specific = manifest.browser_specific_settings || (manifest.browser_specific_settings = {});
-        var gecko = specific.gecko || (specific.gecko = {})
-        gecko.id = getBuildItem("FirefoxID")
-        var ffVer = getBuildItem("MinFFVer")
-        if (ffVer < 199 && ffVer >= 54) {
-          gecko.strict_min_version = ffVer + ".0"
-        } else {
-          delete gecko.strict_min_version
-        }
-    }
-    if (browser & BrowserType.Firefox) {
-      locally && permissions.push("tabHide")
-    }
-    if (manifest.chrome_url_overrides && Object.keys(manifest.chrome_url_overrides) == 0) {
-      delete manifest.chrome_url_overrides;
-    }
-    if (!optional && optional.length == 0) {
-      delete manifest.optional_permissions
-    } else {
-      manifest.optional_permissions = optional
-    }
+    manifest.optional_permissions = manifest.optional_permissions.filter(i => i !== "cookies" && i !== "downloads.shelf")
     let newManifest = {};
     for (let key of Object.keys(manifest).sort()) { newManifest[key] = manifest[key]; }
     manifest = newManifest;
@@ -415,35 +277,7 @@ var Tasks = {
     print("Save manifest file: " + file);
   },
   manifest: [["min/content", "min/bg"], "_manifest"],
-  dist: [["build/ts"], ["static", "manifest", "min/others", function (done) {
-    const rands = Object.setPrototypeOf(gulpUtils.getRandMap() || {}, null), names = Object.keys(rands)
-    let cmd = "", isEdge = getBuildItem("EdgeC") == 1;
-    Object.keys(process.env).filter(i => i.startsWith("BUILD_"))
-        .filter(i => /^random|^commit/i.test(i.slice(6)))
-        .forEach(key => { cmd += `${key}=${process.env[key]} ` })
-    for (const key of names) { cmd += `BUILD_${key}=${rands[key]} ` }
-    let shortCommit = gulpUtils.NeedCommitInfo ? getBuildItem("Commit") : ""
-    if (shortCommit && !cmd.toLowerCase().includes(" BUILD_Commit=")) { cmd += `BUILD_Commit=${shortCommit} ` }
-    cmd += "TEST_WORKING=0 "
-    if (getBuildItem("MV3") !== 0) {
-      cmd += `npm run ${isEdge ? "edge" : getBuildItem("BTypes") === BrowserType.Firefox ? "firefox" : "chrome"}`
-    } else {
-      cmd += `npm run ${isEdge ? "mv2-edge" : getBuildItem("BTypes") === BrowserType.Firefox ? "mv2-ff" : "mv2-cr"}`
-    }
-    let clone = shortCommit && `>>> git clone https://github.com/gdh1995/vimium-c.git`
-    let checkout = shortCommit && `>>> git checkout ${getGitCommit(-1) || shortCommit}`
-    let install_deps = `npm ci`
-    let fullCmds = [clone, checkout, install_deps, cmd].map(i => i && i.trim()).filter(i => i)
-    try {
-      fs.writeFileSync(osPath.join(DEST, ".snapshot.sh"), fullCmds.concat("").join("\n"))
-    } catch (e) {
-      print("Reproduce:")
-      for (let i of fullCmds) {
-        print("%o", ` ${i} `)
-      }
-    }
-    done()
-  }]],
+  dist: [["build/ts"], ["static", "manifest", "min/others"]],
   "dist/": ["dist"],
 
   build: ["dist"],
@@ -535,9 +369,6 @@ gulp.task("locally", function(done) {
   if (locally) { return done(); }
   locally = true;
   gTypescript = null;
-  if (process.env.BUILD_MV3 === "0" && !process.env.LOCAL_DIST) {
-    throw new Exception("MV3 can not be disabled locally")
-  }
   compilerOptions = loadValidCompilerOptions("scripts/gulp.tsconfig.json");
   createBuildConfigCache();
   var old_has_polyfill = has_polyfill;
@@ -762,14 +593,6 @@ const postTerser = exports.postTerser = async (terserConfig, file, allPaths) => 
     get()
     contents = contents.replace(/\n?\/\*!? ?@OUTPUT ?\{([^}]+)\} ?\*\/\n?/g, '$1')
   }
-  if (allPathStr.indexOf("extend_click.") >= 0) {
-    var btypes = getBuildItem("BTypes"), minCVer = getBuildItem("MinCVer")
-    if (!getBuildItem("MV3") || btypes & ~(BrowserType.Chrome | BrowserType.Firefox)
-        || btypes & BrowserType.Chrome && minCVer < /* MinRegisterContentScriptsWorldInMV3 */ 102) {
-      get();
-      contents = patchExtendClick(contents);
-    }
-  }
   if (allPathStr.indexOf("extend_click_vc.") >= 0) {
     get()
     if (!contents.includes("VC(1)")) {
@@ -913,56 +736,6 @@ function parseBuildItem(key, newVal) {
     newVal = newVal[locally ? 0 : 1];
   }
   return newVal;
-}
-
-function patchExtendClick(source) {
-  //@ts-check
-  if (getBuildItem("BTypes") === BrowserType.Firefox) { return source; }
-  const patched = _patchExtendClick(source, locally, logger);
-  if (typeof patched === "string") { return patched; }
-  if (getBuildItem("MinCVer") < /* MinEnsuredES6ArrowFunction */ 49 && getBuildItem("BTypes") & BrowserType.Chrome) {
-    patched[1] = patched[1].replace(/function ?\(([\w, ]*)\)({I=)?/g
-        , (s, args, bodyPrefix, idx, full) => full.slice(idx - 2, idx) === ";(" ? s
-            : bodyPrefix ? `function (${args})${bodyPrefix}` : `(${args})=>`)
-  }
-  let inCode, inJSON;
-  if (getBuildItem("NDEBUG") && getBuildItem("Inline")) {
-    const matched = patched[0].slice(-4).replace(/'/g, '"')
-    const n1 = matched.endsWith('||"') ? 3 : matched === '|| "' ? 4 : 0;
-    if (!n1 || patched[2][0] !== '"') {
-      throw Error("Error: can not extract extend_click from the target code file!!!");
-    }
-    inCode = patched[0].slice(0, -n1) + patched[2].slice(1);
-    inJSON = patched[1];
-  } else {
-    inCode = patched.join(""); inJSON = "";
-  }
-  if (inJSON) {
-    if (inJSON.includes('"')) { throw Error("Error: extend_click should not include `\"`") }
-    if (inJSON.includes("\\'")) { throw Error("Error: extend_click should not include `\\'`") }
-    if (inJSON.includes("$")) {
-      if (!/\$\$/.test(inJSON)) {
-        print("[WARNING] extend_click: need to escape '$'")
-        inJSON = inJSON.replace(/\$/g, "$$$$")
-      } else {
-        throw Error('Error: can not escape `$` in extend_click');
-      }
-    }
-  }
-  if (inJSON || !locally) {
-    const jsonPath = DEST + "/" + LOCALES_EN
-  print("Save extend_click into en/messages.json")
-  const json = JSON.parse(readFile(jsonPath));
-  if (inJSON) {
-    json[/** kTip.extendClick */ "999"] = { message: inJSON };
-  } else {
-    delete json[999];
-  }
-  json[getBuildItem("MV3") ? /** kTip.removeCurScript */ 88 : /** kTip.removeEventScript */ 89] = { message: "" }
-  fs.writeFileSync(jsonPath, JSON.stringify(json));
-  }
-  logger("%o: %o %s", ":extend_click", inJSON.length, inJSON ? "bytes" : "(embeded)");
-  return inCode;
 }
 
 var known_defs

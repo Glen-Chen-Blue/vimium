@@ -2,7 +2,7 @@
 <html spellcheck="false" data-vimium-hints="ordinal" class="loading">
   <head>
     <meta charset="utf-8">
-    <title>Vimium C Options</title>
+    <title>Vimium C Custom · Options</title>
     <meta name="color-scheme" content="light dark">
     <script defer src="define.js" blocking="render"></script>
     <script type="module" src="async_bg.js" blocking="render"></script>
@@ -20,7 +20,7 @@
           <img class="icon" alt="Icon" src="../icons/icon48.png"
               srcset="../icons/icon48.png 1x, ../icons/icon128.png 3x" />
           <span class="Vim">Vim</span>ium <span class="C">C</span>
-          <span data-i="Name2Options">- All by Keyboard&nbsp;&nbsp;&nbsp;Options</span>
+          <span data-i="Name2Options">Custom · Options</span>
         </header>
       </td><td></td></tr></thead>
       <tbody>
@@ -107,8 +107,8 @@
         </td>
         <td id="mappingsHelp" class="help"><div class="help-inner">
           <div>
-            <span data-i="17"></span><a href="#" title="Key Mapping Rule Help"
-                data-vim-url="vimium://home#custom-key-mappings" data-i="17_2-t"
+            <span data-i="17"></span><a href="https://github.com/gdh1995/vimium-c#custom-key-mappings"
+                target="_blank" rel="noopener" title="Key Mapping Rule Help" data-i="17_2-t"
               ><span data-i="17_3">Remap keys and commands</span></a><span data-i="17_4">. Some examples:</span>
           </div>
           <code>
@@ -137,11 +137,7 @@ shortcut userCustomized1 command="goBack"
           </a>
           <br><span data-i="21">Global shortcuts</span><span data-i="22"> are
             on </span><a id="openExtensionsPage" href="chrome://extensions/shortcuts" target="_blank"
-            >chrome://extensions/&#8230;</a><span data-i="23">; </span><a id="shortcutHelper"
-              target="_blank" rel="noopener noreferrer" aria-haspopup="true"
-              href="https://chrome.google.com/webstore/detail/shortcut-forwarding-tool/clnalilglegcjmlgenoppklmfppddien"
-              data-i="sft-t" title="Shortcut Forwarding Tool:&#10;Provide 32 configurable shortcuts"
-              ><span data-i="24">More?</span></a>
+            >chrome://extensions/&#8230;</a>
         </div></td>
       </tr>
       <tr>
@@ -308,13 +304,7 @@ key: https://c.com/$s/space=\s\ space_end
           <td class="help"><div class="help-inner">
             <span data-i="lquote">"</span><kbd class="sel-all" role="button" tabindex="0">pages/blank.html</kbd><span
                 data-i="rquote">"</span> <span data-i="26">for a blank page.
-            </span><a target="_blank" rel="noopener noreferrer" data-i="NewTabAdapterDesc-t"
-                id="newTabAdapter" title="NewTab Adapter:&#10;Take over browser's new tab settings"
-                href="https://chrome.google.com/webstore/detail/newtab-adapter/cglpcedifkgalfdklahhcchnjepcckfn"
-            ><span data-i="27">Like to focus web page on </span><span id="Ctrl">Ctrl</span>+T<span
-                data-i="27_2">?</span></a> <a href="#" data-vim-url="vimium://wiki/Use-another-extension-as-the-New-Tab"
-                data-i="28">How to open another newtab?
-            </a>
+            </span>
           </div></td>
         </tr>
         <tr>
@@ -393,8 +383,8 @@ key: https://c.com/$s/space=\s\ space_end
       <div id="footerWrapper">
         <span id="helpText">
           <a id="openInTab" href="" target="_blank" style="display: none;">Open this options page in a new tab.</a>
-          <span><span class="Vim">Vim</span>ium <span class="C">C</span>
-          <a href="#" data-vim-url="vimium://release"><span id="version"></span></a><span></span><span
+          <span><a href="https://github.com/Glen-Chen-Blue/vimium" target="_blank" rel="noopener">Vimium C</a>
+          <a href="https://github.com/Glen-Chen-Blue/vimium/releases/tag/latest" target="_blank" rel="noopener"><span id="version"></span></a><span></span><span
               data-i="comma">,</span><span data-i="NS">
             </span><span id="browserName"></span><span data-i="period">.</span></span><br>
           <strong><kbd>&lt;c-enter&gt;</kbd></strong> <span data-i="112">to save <i>all</i> options,
@@ -405,12 +395,8 @@ key: https://c.com/$s/space=\s\ space_end
         </span>
         <span id="settingFileManager">
           <input  id="settingsFile" type="file" class="hidden" accept="application/json" data-delay="continue" />
-          <button id="importButton" class="left" data-i="116">Import settings</button><select
-              id="importOptions" class="right" data-delay="">
-            <option value="exported" selected="selected" data-i="117">&nbsp;&nbsp;Exported file&nbsp;&nbsp;</option>
-            <option class="option-hr" disabled="disabled">---------------------</option>
-            <option id="recommendedSettings" value="recommended" data-i="118">&nbsp;&nbsp;Recommended&nbsp;&nbsp;</option>
-          </select>
+          <button id="importButton" data-i="116">Import settings</button>
+          <button id="resetOptions" data-delay="event" data-i="resetOptions">Restore defaults</button>
           <button id="exportButton" data-hash="export" data-delay="event" data-i="119">Export settings</button>
         </span>
       </div>

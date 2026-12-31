@@ -645,6 +645,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
       const item = a.completions_[a.selection_]
       if (item.e === "group" && typeof item.s === "number" && item.s >= 0) {
         a.renameGroup_ = item.s
+        a.list_.setAttribute("data-rename", chrome.i18n.getMessage("groupRenameHint"))
         a.list_.classList.add("renaming")
         a.input_.value = item.u
         a.input_.focus()
@@ -2039,8 +2040,8 @@ VUtils_ = {
   timeStr_ (timestamp: number | undefined): string {
     const cls = Intl.RelativeTimeFormat
     const lang = (document.documentElement as HTMLHtmlElement).lang || navigator.language as string
-    const isZh = lang.startsWith("zh"), destLang = isZh ? "zh-CN" : lang
-    const kJustNow = isZh ? "\u521a\u521a" : lang.startsWith("fr") ? "tout \u00e0 l'heure" : "just now"
+    const isZh = lang === "zh-TW", destLang = isZh ? "zh-TW" : "en"
+    const kJustNow = isZh ? "剛剛" : "just now"
     let dateTimeFormatter: Intl.DateTimeFormat | undefined | 1
     let relativeFormatter: Intl.RelativeTimeFormat | undefined
     let tzOffset = 0

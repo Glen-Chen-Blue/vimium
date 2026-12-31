@@ -297,54 +297,6 @@ exports.getGitCommit = (maxLen) => {
 }
 
 /**
- * 
- * @param {string} source
- * @param {boolean} locally
- * @param {{ (...args: any[]): any; error(message: string): any; }} [logger]
- * @returns { [string, string, string] | string }
- */
-exports.patchExtendClick = (source, locally, logger) => {
-  logger && logger('Patch the extend_click module');
-  source = source.replace(/\b(addEventListener|toString|open|write) ?: ?function ?\w*/g, "$1");
-  var match = /\/: \?function \\w\+\/g, ?(""|'')/.exec(source);
-  if (match) {
-    var start = Math.max(0, match.index - 128), end = match.index;
-    var prefix = source.slice(0, start), suffix = source.slice(end);
-    /** {@see #BrowserVer.MinEnsuredES6MethodFunction} */
-    source = source.slice(start, end).replace(/>= ?45/, "< 45").replace(/45 ?<=/, "45 >");
-    suffix = '/\\b(addEventListener|toString|open|write)\\(/g, "$1:function $1("' + suffix.slice(match[0].length);
-    source = prefix + source + suffix;
-  }
-  match = /['"] ?\+ ?\(?function VC ?\(/.exec(source);
-  if (match) {
-    var start = match.index;
-    var end1 = source.indexOf('}).toString()', start) + 1 || source.indexOf('}.toString()', start) + 1;
-    var end2 = source.indexOf('")();"', end1 + 2) + 1 || source.indexOf("')();'", end1 + 2) + 1;
-    if (end2 <= 0) {
-      throw new Error('Can not find the end ".toString() + \\")();\\"" around the injected function.');
-    }
-    var prefix = source.slice(0, start), suffix = '"' + source.slice(end2 + ')();"'.length);
-    source = source.slice(start + match[0].length, end1).replace(/ \/\/[^\n]*$/mg, "").replace(/"/g, "'");
-    source = source.replace(/\\/g, "\\\\");
-    if (locally) {
-      source = source.replace(/([\r\n]) {4}/g, "$1").replace(/\r\n?|\n/g, "\\n\\\n");
-    } else {
-      source = source.replace(/[\r\n]\s*/g, "");
-    }
-    source = "function(" + source + ")()";
-    const sourceHead = "''use strict';("
-    if (prefix.slice(-sourceHead.length).replace(/"/g, "'") === sourceHead) {
-      prefix = prefix.slice(0, -sourceHead.length) + '"'
-      source = sourceHead.slice(1) + source
-    }
-    return [prefix, source, suffix];
-  } else if (! (/(=|\?|:|\|\|) ?'"use strict";\(function\b/).test(source)) {
-    throw Error("Error: can not wrap extend_click scripts!!!");
-  }
-  return source;
-}
-
-/**
  * @argument {string} filePath
  * @argument {{ (...args: any[]): any; error(message: string): any; }} logger
  * @returns {boolean} whether successful or not

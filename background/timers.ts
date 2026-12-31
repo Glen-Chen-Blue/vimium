@@ -1,3 +1,4 @@
+import { extTrans_ } from "./i18n"
 import {
   framesForTab_, curTabId_, Origin2_, set_cPort
 } from "./store"
@@ -101,7 +102,7 @@ export const parseTimerInput_ = (raw: string): { durationSec: number; name: stri
     }
   }
   if (durationSec <= 0 || durationSec > 86400 * 7) { return null }
-  const name = nameParts.join(" ").trim() || `${formatDuration_(durationSec)} Timer`
+  const name = nameParts.join(" ").trim() || extTrans_("defaultTimer", formatDuration_(durationSec))
   return { durationSec, name }
 }
 
@@ -223,7 +224,7 @@ export const startTimer_ = async (name: string, durationSec: number): Promise<Ac
   await writeStoredTimers(data)
   browser_.alarms && browser_.alarms.create(ALARM_PREFIX + id, { when: timer.endTime })
   updateTimerBadge_(data.active)
-  showHUD(`Timer started: "${name}" (${formatDuration_(durationSec)})`)
+  showHUD(extTrans_("timerStarted", name, formatDuration_(durationSec)))
   return timer
 }
 
@@ -238,14 +239,14 @@ export const toggleActiveTimer_ = async (id: string): Promise<boolean> => {
     timer.paused = false
     timer.endTime = now + rem * 1000
     browser_.alarms && browser_.alarms.create(ALARM_PREFIX + timer.id, { when: timer.endTime })
-    showHUD(`Resumed timer: "${timer.name}" (${formatRemaining_(rem)} left)`)
+    showHUD(extTrans_("timerResumed", timer.name, formatRemaining_(rem)))
   } else {
     const rem = Math.max(1, Math.ceil((timer.endTime - now) / 1000))
     timer.paused = true
     timer.remainingSec = rem
     timer.endTime = 0
     browser_.alarms && browser_.alarms.clear(ALARM_PREFIX + timer.id)
-    showHUD(`Paused timer: "${timer.name}" (${formatRemaining_(rem)} left)`)
+    showHUD(extTrans_("timerPaused", timer.name, formatRemaining_(rem)))
   }
   await writeStoredTimers(data)
   updateTimerBadge_(data.active)
@@ -259,7 +260,7 @@ export const cancelActiveTimer_ = (id: string): Promise<boolean> => {
     const removed = data.active.splice(idx, 1)[0]
     browser_.alarms && browser_.alarms.clear(ALARM_PREFIX + id)
     updateTimerBadge_(data.active)
-    showHUD(`Cancelled timer: "${removed.name}"`)
+    showHUD(extTrans_("timerCancelled", removed.name))
     return writeStoredTimers(data).then(() => true)
   }
   return timersCache_ ? apply(timersCache_) : readStoredTimers().then(apply)
@@ -270,7 +271,7 @@ export const deleteTimerPreset_ = (id: string): Promise<boolean> => {
     const idx = data.presets.findIndex(p => p.id === id)
     if (idx < 0) { return Promise.resolve(false) }
     const removed = data.presets.splice(idx, 1)[0]
-    showHUD(`Deleted preset: "${removed.name}" (${formatDuration_(removed.durationSec)})`)
+    showHUD(extTrans_("presetRemoved", removed.name, formatDuration_(removed.durationSec)))
     return writeStoredTimers(data).then(() => true)
   }
   return timersCache_ ? apply(timersCache_) : readStoredTimers().then(apply)
@@ -311,9 +312,9 @@ const onTimerFinished = async (timerId: string): Promise<void> => {
     const opts = {
       type: "basic",
       iconUrl: Origin2_ + "icons/icon128.png",
-      title: `\u23f0 Timer Done: ${timer.name}`,
-      message: `Finished ${formatDuration_(timer.durationSec)} countdown.`,
-      buttons: [{ title: "Restart" }],
+      title: `⏰ ${extTrans_("timerDone")} ${timer.name}`,
+      message: extTrans_("timerFinished", formatDuration_(timer.durationSec)),
+      buttons: [{ title: extTrans_("timerRestart") }],
       priority: 2,
       requireInteraction: true
     } as chrome.notifications.NotificationOptions
@@ -324,7 +325,7 @@ const onTimerFinished = async (timerId: string): Promise<void> => {
   const ref = framesForTab_.get(curTabId_)
   if (ref && ref.cur_) {
     set_cPort(ref.cur_)
-    showHUD(`\u23f0 Timer done: "${timer.name}" (${formatDuration_(timer.durationSec)})`)
+    showHUD(`⏰ ${extTrans_("timerDone")} ${timer.name} (${formatDuration_(timer.durationSec)})`)
   }
 }
 

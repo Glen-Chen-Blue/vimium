@@ -3,7 +3,7 @@ import {
   onDicts_, curPagePath_, setupPageOs_
 } from "./async_bg"
 import { kPgReq } from "../background/page_messages"
-import type * as i18n_options from "../i18n/zh/options.json"
+import type * as i18n_options from "../i18n/zh_TW/options.json"
 
 export type AllowedOptions = SettingsNS.PersistentSettings
 export type PossibleOptionNames<T> = PossibleKeys<AllowedOptions, T>
@@ -46,11 +46,11 @@ const _globalDelegates: {
 
 export const showI18n_ = (): void => {
     if (pageLangs_ === "en") { return }
-    const lang1 = pageLangs_.split(",")[0]
+    const lang1 = pageLangs_.split(",")[0].replace("_", "-")
     const langInput = navigator.language as string || lang1
     let el: HTMLElement | null = $("#keyMappings"), t: string | null | undefined = el && oTrans_("keyMappingsP")
     t && ((el as HTMLInputElement).placeholder = t)
-    if (langInput && (!lang1.startsWith("zh") || langInput !== "zh-CN")) {
+    if (langInput) {
       for (el of $$("input[type=text], textarea")) {
         el.lang = langInput as ""
       }
@@ -60,7 +60,7 @@ export const showI18n_ = (): void => {
       t = pageTrans_(isTitle ? i.slice(0, -2) : i)
       t != null && (isTitle ? el.title = t : el.textContent = t)
     }
-    (document.documentElement as HTMLHtmlElement).lang = lang1 === "zh" ? "zh-CN" as "" : lang1.replace("_", "-") as ""
+    (document.documentElement as HTMLHtmlElement).lang = lang1 as ""
 }
 
 (window as unknown as any).__extends = function<Child, Super, Base> (

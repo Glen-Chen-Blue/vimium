@@ -9,6 +9,8 @@ function load(name, dependencies, globals = {}) {
   const source = readFileSync(`background/${name}.ts`, 'utf8')
   const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 })
   const exports = {}
+  const messages = require('../../_locales/en/messages.json')
+  dependencies.extTrans_ = (key, ...args) => messages[key].message.replace(/\$(\d)/g, (_, i) => args[i - 1])
   runInNewContext(js, { exports, require: () => dependencies, Build: { MV3: true }, ...globals })
   return exports
 }
