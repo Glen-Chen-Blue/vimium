@@ -175,8 +175,8 @@ interface BgReq {
   [kBgReq.queryForRunKey]: { n: number; c: CurrentEnvCache }
   [kBgReq.suppressForAWhile]: { /** timeout */ t: number }
   [kBgReq.refreshPort]: {}
-  [kBgReq.mediaSpeed]: { /** playbackRate */ s: number }
-  [kBgReq.timerDone]: { /** name */ n: string; /** durText */ d: string; /** durationSec */ s: number; /** noteId */ i: string }
+  [kBgReq.mediaSpeed]: { /** playbackRate */ s: number; r?: boolean }
+  [kBgReq.timerDone]: { /** name */ n: string; /** durText */ d: string; /** noteId */ i: string }
 }
 
 interface BgVomnibarSpecialReq {
@@ -786,6 +786,7 @@ interface FgReq {
   }
   [kFgReq.focusCurTab]: {}
   [kFgReq.tabGroup]: {
+    a?: "jump" | "rename"
     /** groupId: >= 0 move into group, -1 ungroup, -2 create new group */ g: number
     /** group title (new group name or existing group label for HUD) */ t?: string
   }
@@ -793,7 +794,6 @@ interface FgReq {
     /** action: start | toggle | restart | dismiss */ a: "start" | "toggle" | "restart" | "dismiss"
     /** timerId, presetId, or noteId */ i?: string
     /** raw query or timer name */ t?: string
-    /** durationSec */ d?: number
   }
 }
 

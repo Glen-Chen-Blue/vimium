@@ -178,7 +178,7 @@ interface BgCmdOptions {
     states: ("normal" | "minimized" | "maximized" | "fullscreen" | "current" | "keep" | "")[] | string
   }
   [kBgCmd.tabGroupAction]: {
-    action: "toggleCollapse" | "focus" | "close" | "moveToNewWindow"
+    action: "reload" | "deduplicate" | "toggleCollapse" | "focus" | "close" | "moveToNewWindow"
   }
   [kBgCmd.setMediaSpeed]: {
     delta?: number
@@ -514,6 +514,8 @@ interface CmdNameIds {
   toggleWindow: kBgCmd.toggleWindow
   toggleTabGroupCollapse: kBgCmd.tabGroupAction
   focusTabGroup: kBgCmd.tabGroupAction
+  reloadTabGroup: kBgCmd.tabGroupAction
+  closeDuplicateTabs: kBgCmd.tabGroupAction
   closeTabGroup: kBgCmd.tabGroupAction
   moveTabGroupToNewWindow: kBgCmd.tabGroupAction
   decreaseVideoSpeed: kBgCmd.setMediaSpeed

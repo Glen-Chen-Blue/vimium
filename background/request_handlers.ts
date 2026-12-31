@@ -20,7 +20,7 @@ import { exclusionListening_, getExcluded_ } from "./exclusions"
 import { setMediaState_ } from "./ui_css"
 import {
   getTimersState_, startTimer_, toggleActiveTimer_, cancelActiveTimer_, deleteTimerPreset_, parseTimerInput_,
-  clearTimerNotification_
+  consumeTimerAlert_
 } from "./timers"
 import { contentI18n_, extTrans_, i18nReadyExt_, loadContentI18n_, transPart_, trans_ } from "./i18n"
 import { keyRe_, makeCommand_ } from "./key_mappings"
@@ -714,11 +714,28 @@ set_reqH_([
     const doAction = (tab: Tab): void => {
       if (!tab || tab.id < 0) { return }
       const g = req.g
-      if (g === -1) {
+      if (req.a && g >= 0) {
+        void Q_(Tabs_.query, {}).then(async tabs => {
+          const target = tabs && tabs.find(t => getGroupId(t) === g && t.incognito === tab.incognito)
+          if (!target) { throw new Error("Group no longer available") }
+          if (req.a === "rename") {
+            await browser_.tabGroups.update(g, { title: (req.t || "").trim() })
+            showHUD("Renamed group")
+          } else {
+            await browser_.tabGroups.update(g, { collapsed: false })
+            selectTab(target.id, selected => {
+              if (runtimeError_() || !selected) { showHUD("Failed to switch group"); return }
+              selectWndIfNeed(selected)
+            })
+          }
+        }).catch(() => { showHUD("Failed to update or switch group") })
+      } else if (g === -1) {
         Tabs_.ungroup(tab.id, (): void => {
           const err = runtimeError_()
           showHUD(err ? "Failed to ungroup tab" : "Removed tab from group")
         })
+      } else if (g >= 0 && g === getGroupId(tab)) {
+        showHUD("Already in this group")
       } else if (tab.pinned) {
         showHUD("Pinned tabs cannot be grouped")
       } else if (g === -2) {
@@ -727,7 +744,7 @@ set_reqH_([
           if (title) {
             void browser_.tabGroups.update(newGroupId, { title }).then((): void => {
               showHUD(`Created group "${title}"`)
-            }, (): void => { showHUD(`Created group "${title}"`) })
+            }, (): void => { showHUD("Group created, but naming failed") })
           } else {
             showHUD("Created new tab group")
           }
@@ -752,13 +769,8 @@ set_reqH_([
   },
   /** kFgReq.timerAction: */ (req: FgReq[kFgReq.timerAction], port: Port): void => {
     set_cPort(findCPort(port)!)
-    if (req.a === "dismiss") {
-      req.i && clearTimerNotification_(req.i)
-    } else if (req.a === "restart") {
-      req.i && clearTimerNotification_(req.i)
-      if (req.t && typeof req.d === "number" && req.d > 0) {
-        void startTimer_(req.t, req.d)
-      }
+    if (req.a === "dismiss" || req.a === "restart") {
+      if (req.i) { void consumeTimerAlert_(req.i, req.a === "restart") }
     } else if (req.a === "toggle") {
       if (req.i) {
         void toggleActiveTimer_(req.i)

@@ -303,6 +303,10 @@ var Tasks = {
       browser === BrowserType.Firefox || manifest.version_name || (manifest.version_name = manifest.version)
       manifest.version = manifest.version.replace(/\.0+/g, ".").replace(/\.+$/, "")
     }
+    if (!locally && browser === BrowserType.Chrome && mv3) {
+      const id = process.env.GITHUB_SHA || getGitCommit() || "local"
+      manifest.version_name = `${manifest.version} Custom · ${id.slice(0, 7)}`
+    }
     if (browser & BrowserType.Edge) {
       manifest.name = "Vimium C";
     }

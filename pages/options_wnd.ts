@@ -2,7 +2,7 @@ import { kPgReq } from "../background/page_messages"
 import {
   CurCVer_, CurFFVer_, OnFirefox, OnChrome, OnEdge, $, $$, post_, disconnect_, isVApiReady_, simulateClick_, PageOs_,
   toggleDark_, browser_, selfTabId_, enableNextTick_, nextTick_, kReadyInfo, IsEdg_, import2_, BrowserName_, pageTrans_,
-  isRepeated_, prevent_, pageLangs_
+  prevent_
 } from "./async_bg"
 import {
   bgSettings_, type KnownOptionsDataset, showI18n_, setupBorderWidth_, Option_, AllowedOptions, debounce_, oTrans_,
@@ -209,55 +209,14 @@ let optionsInit1_ = function (): void {
   document.onmouseover = FillDataHref
   document.addEventListener("vimiumData", FillDataHref)
 
-  const browserLinks = ["#openExtensionsPage", "#browserSettingsSearch"].map($<HTMLAnchorElement>)
-  if (OnChrome && Build.MinCVer < BrowserVer.MinEnsuredChromeURL$ExtensionShortcuts
-      && CurCVer_ < BrowserVer.MinEnsuredChromeURL$ExtensionShortcuts) {
-    nextTick_((arr): void => {
-      arr[0].href = "chrome://extensions/configureCommands"
-      const href1 = arr[1].href = "chrome://settings/searchEngines"
-      arr[1].textContent = pageLangs_ === "en" ? "chrome://settings/\u2026" : href1
-    }, browserLinks)
-  } else if (OnChrome && IsEdg_) {
-    nextTick_((arr): void => {
-      const s = "edge://extensions/", el = arr.shift()!
-      for (const i of arr) {
-        i.textContent = i.href = i.href.replace("chrome:", "edge:")
-      }
-      el.href = s + "shortcuts", el.textContent = s + "\u2026"
-    }, browserLinks.slice())
+  const shortcuts = $<HTMLAnchorElement>("#openExtensionsPage")
+  if (IsEdg_) {
+    shortcuts.href = "edge://extensions/shortcuts"
+    shortcuts.textContent = "edge://extensions/…"
   } else if (OnFirefox) {
-    nextTick_(([el, el2, el3, el4]): void => {
-      el.textContent = el.href = "about:addons";
-      const el1 = el.parentElement as HTMLElement, prefix = GlobalConsts.FirefoxAddonPrefix;
-      const MS = "manageShortcut", MS2 = `${MS}_2` as const
-      !OnChrome || Build.MinCVer >= BrowserVer.MinEnsured$ParentNode$$appendAndPrepend ? el.before!(oTrans_(MS))
-          : el1.insertBefore(new Text(oTrans_(MS)), el); // lgtm [js/superfluous-trailing-arguments]
-      !OnChrome || Build.MinCVer >= BrowserVer.MinEnsured$ParentNode$$appendAndPrepend ? el.after!(oTrans_(MS2))
-          : el1.insertBefore(new Text(oTrans_(MS2)), el.nextSibling) // lgtm [js/superfluous-trailing-arguments]
-      el2.href = prefix + "shortcut-forwarding-tool/?src=external-vc-options";
-      el3.href = prefix + "newtab-adapter/?src=external-vc-options";
-      el4.textContent = el4.href = "about:preferences#search"
-    }, [browserLinks[0], $<HTMLAnchorElement>("#shortcutHelper"), $<HTMLAnchorElement>("#newTabAdapter")
-        , browserLinks[1]] as const)
+    shortcuts.textContent = shortcuts.href = "about:addons"
   }
-  nextTick_((arr): void => {
-    for (const i of arr) {
-      delayBinding_(i, "click", onClickBrowserLink)
-    }
-  }, browserLinks)
-
-  if (OnFirefox || OnChrome) {
-    const elChromeExtVomnibar = $("#chromeExtVomnibar")
-    elChromeExtVomnibar && nextTick_((el): void => {
-      const children = el.children, anchor = children[1] as HTMLAnchorElement, name = oTrans_("NewTabAdapter");
-      if (OnFirefox) {
-        children[0].textContent = "moz";
-        anchor.textContent = name;
-        anchor.href = GlobalConsts.FirefoxAddonPrefix + "newtab-adapter/?src=external-vc-options_omni";
-      }
-      anchor.title = name + " - " + oTrans_(OnFirefox ? "addons" : "webstore");
-    }, elChromeExtVomnibar);
-  }
+  delayBinding_(shortcuts, "click", onClickBrowserLink)
 
   const onRefStatClick = (event: MouseEventToPrevent): void => {
     prevent_(event)
@@ -317,14 +276,12 @@ optionsInitAll_ = function (): void {
   const onChange = (): void => {
     if (OnFirefox && (Build.MinFFVer >= FirefoxBrowserVer.MinMediaQueryListenersWorkInBg
           || CurFFVer_ > FirefoxBrowserVer.MinMediaQueryListenersWorkInBg - 1)) { /* empty */ }
-    else if (!useDarkQuery || (darkOpt && !darkOpt.saved_)) { /* empty */ }
+    else if (!useDarkQuery) { /* empty */ }
     else { void post_(kPgReq.updateMediaQueries) }
     setTimeout(useLocalStyle, 34)
   }
-  const darkOpt = Option_.all_.autoDarkMode as typeof Option_.all_.autoDarkMode | undefined
   const useLocalStyle = (): void => {
-      const rawVal = darkOpt ? darkOpt.readValueFromElement_() : 2
-      const val = rawVal === 2 ? !!darkMedia && darkMedia.matches : rawVal === 1
+      const val = !!darkMedia && darkMedia.matches
       if (VApi && VApi.z) {
         const root = VApi.y().r
         if (root) {
@@ -354,11 +311,10 @@ optionsInitAll_ = function (): void {
         void (post_(kPgReq.updatePayload, { key: "d", val }) as Promise<SettingsNS.FrontendSettingCache["d"]>)
         .then((val2): void => { VApi!.z!.d = val2 })
       }
-      toggleDark_(val ? rawVal === 2 ? 2 : 1 : 0)
+      toggleDark_(val ? 2 : 0)
   }
   // As https://bugzilla.mozilla.org/show_bug.cgi?id=1550804 said, to simulate color schemes, enable
   // https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Experimental_features#Color_scheme_simulation
-  if (darkOpt) { darkOpt.onSave_ = onChange }
   (OnChrome ? (Build.MinCVer >= BrowserVer.MinMediaQuery$PrefersColorScheme
       || CurCVer_ > BrowserVer.MinMediaQuery$PrefersColorScheme - 1) : !OnEdge) ? nextTick_((): void => {
     if (OnFirefox && Build.MinFFVer < FirefoxBrowserVer.MinMediaQuery$PrefersColorScheme
@@ -366,7 +322,7 @@ optionsInitAll_ = function (): void {
       darkMedia = null
       return
     }
-    (!darkOpt || darkOpt.previous_ === 2) && void isVApiReady_.then(onChange)
+    void isVApiReady_.then(onChange)
     darkMedia!.onchange = onChange
   }) : (darkMedia = null)
 
@@ -622,87 +578,3 @@ delayBinding_(document, "click", function onClickOnce(): void {
     }
   })
 }, true);
-
-delayBinding_("#testKeyInputBox", "focus", function KeyTester(_focusEvent: Event): void {
-  const box = _focusEvent.currentTarget as HTMLElement
-  const testKeyInput = $<HTMLElement>("#testKeyInput")
-  const text_ = (newText?: string, moveSel?: 0): string => {
-    const result = newText !== void 0 ? testKeyInput.textContent = newText : testKeyInput.textContent
-    if (newText && moveSel !== 0 && document.activeElement === testKeyInput) {
-      const sel = getSelection(), node = testKeyInput.firstChild as Text
-      sel.setBaseAndExtent(node, newText.length, node, newText.length)
-    }
-    return result
-  }
-  const tip_head = (testKeyInput.previousElementSibling as HTMLElement).textContent
-  let lastKey: KeyboardEvent | undefined, lastPrevented = kKeyCode.None, hasOutline = false
-  let lastKeyLayout: kKeyLayout
-  let tick = 0
-  testKeyInput.onkeydown = (event): void => {
-    hasOutline && (hasOutline = false, testKeyInput.classList.remove("outline"))
-    if (event.keyCode === kKeyCode.ime || event.key === "Process") {
-      text_("")
-      return
-    }
-    if (VApi && !isRepeated_(event)) {
-      const eventWrapper: HandlerNS.Event = {c: kChar.INVALID, e: event as KeyboardEventToPrevent,
-          i: event.keyCode, v: ""}
-      const key = VApi.r[3](eventWrapper, kModeId.NO_MAP_KEY), isEsc = key === "esc" || key === "c-["
-      const key2 = VApi.z!.l & kKeyLayout.inCmdIgnoreIfNotASCII
-          ? VApi.r[3](eventWrapper, kModeId.NO_MAP_KEY_BUT_MAY_IGNORE_LAYOUT) : key
-      if (!key && (eventWrapper.i === kKeyCode.shiftKey || event.key === "Shift")) {
-        return // ignore an auto-generated `Shift` keydown during `Shift down + Numpad5 up` when NumLock is on
-      }
-      const s1 = key.length > 1 ? `<${key}>` : key || "(empty)"
-      const s2 = key2 === key ? "" : key2.length > 1 ? `<${key2}>` : key2 || "(empty)"
-      lastKey = event, lastKeyLayout = VApi.z!.l
-      text_(s2 ? `${s1} / ${s2}` : s1)
-      VApi.f(kFgCmd.insertMode, Object.setPrototypeOf<CmdOptions[kFgCmd.insertMode]>(
-          { i: true, r: 0, k: "v-esc:test", p: true, h: tip_head + ` (${++tick})` }, null), 1, 0)
-      if (key === "enter" || key === "tab" || key === "s-tab" || isEsc || key === "f12") {
-        (key === "enter" || isEsc) && testKeyInput.blur()
-        return
-      }
-    }
-    lastPrevented = event.keyCode
-    prevent_(event as KeyboardEventToPrevent)
-  }
-  testKeyInput.onkeyup = (event): void => {
-    if ((event as KeyboardEventToPrevent).keyCode === lastPrevented) { prevent_(event as KeyboardEventToPrevent) }
-  }
-  testKeyInput.onfocus = (): void => {
-    if (VApi) {
-      testKeyInput.classList.add("outline")
-      hasOutline = true
-      tick = 0
-      VApi.f(kFgCmd.insertMode, Object.setPrototypeOf<CmdOptions[kFgCmd.insertMode]>(
-          { i: true, r: 0, k: "v-esc:test", p: true, h: tip_head }, null), 1, 0)
-    }
-  }
-  testKeyInput.onblur = (): void => {
-    if (VApi) {
-      VApi.f(kFgCmd.dispatchEventCmd, Object.setPrototypeOf<CmdOptions[kFgCmd.dispatchEventCmd]>(
-          { type: "keydown", key: "Esc", esc: true }, null), 1, 0)
-      VApi.h(kTip.raw, 0, tip_head + (tick ? ` (${tick})` : ""))
-    }
-    tick = 0
-  }
-  testKeyInput.addEventListener("compositionend", (): void => { text_("") })
-  testKeyInput.onpaste = prevent_ as (event: Event, _?: void) => void
-  testKeyInput.onclick = (): void => { testKeyInput.focus() }
-  const checkboxTestKeyInInput = $<HTMLInputElement>("#testKeyInInput")
-  checkboxTestKeyInInput.onchange = (): void => {
-    checkboxTestKeyInInput.checked ? testKeyInput.contentEditable = "true"
-        : testKeyInput.removeAttribute("contenteditable")
-    testKeyInput.focus()
-  }
-  box.removeEventListener("focus", KeyTester, true)
-  box.addEventListener("blur", (event): void => {
-    const active = hasOutline ? event.relatedTarget as HTMLElement : null
-    if (active ? !box.contains(active) : hasOutline) {
-      hasOutline = false
-      testKeyInput.classList.remove("outline")
-    }
-  }, true)
-  Option_.onFgCacheUpdated_ = () => { if (lastKey && lastKeyLayout !== VApi!.z!.l) { testKeyInput.onkeydown(lastKey) } }
-}, true)

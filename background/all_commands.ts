@@ -15,7 +15,9 @@ import * as settings_ from "./settings"
 import { requireURL_, complainNoSession, showHUD, complainLimits, getPortUrl_, showHUDEx, getCurFrames_ } from "./ports"
 import { setMediaState_ } from "./ui_css"
 import { trans_, I18nNames, extTrans_ } from "./i18n"
-import { getMediaSpeed_, setMediaSpeed_, getTimersState_ } from "./timers"
+import { getMediaSpeed_, setMediaSpeed_ } from "./media_speed"
+import { getTimersState_ } from "./timers"
+import { tabGroupAction_ } from "./tab_groups"
 import { stripKey_ } from "./key_mappings"
 import {
   confirm_, overrideCmdOptions, runNextCmd, portSendFgCmd, sendFgCmd, overrideOption, runNextCmdBy, fillOptionWithMask,
@@ -1052,147 +1054,15 @@ set_bgC_([
   },
   _AsBgC<BgCmdNoTab<kBgCmd.toggleWindow>>(toggleWindow),
   /* kBgCmd.tabGroupAction: */ ([tab]: [Tab], resolve): void | kBgCmd.tabGroupAction => {
-    if (!OnChrome || !browser_.tabGroups) {
-      showHUD("Tab groups are not supported")
+    const action = get_cOptions<C.tabGroupAction, true>().action
+    if (!action) { resolve(0); return }
+    void tabGroupAction_(tab, action).then((message): void => {
+      showHUD(message)
+      resolve(1)
+    }, (err: Error): void => {
+      showHUD(err.message || "Tab operation failed")
       resolve(0)
-      return
-    }
-    const action = get_cOptions<C.tabGroupAction>().action
-    const gid = getGroupId(tab)
-    if (action === "focus") {
-      void browser_.tabGroups.query({ windowId: tab.windowId }).then((groups): void => {
-        if (!groups.length) {
-          showHUD("No tab groups in this window")
-          resolve(0)
-          return
-        }
-        const tasks: Promise<unknown>[] = []
-        for (const g of groups) {
-          const shouldCollapse = g.id !== gid
-          if (g.collapsed !== shouldCollapse) {
-            tasks.push(browser_.tabGroups.update(g.id, { collapsed: shouldCollapse }).catch((): void => {}))
-          }
-        }
-        void Promise.all(tasks).then((): void => {
-          if (typeof gid === "number") {
-            const cur = groups.find(g => g.id === gid)
-            showHUD(`Focused group "${cur && cur.title || "(Untitled)"}"`)
-          } else {
-            showHUD("Collapsed all tab groups")
-          }
-          resolve(1)
-        })
-      }, (): void => { resolve(0) })
-      return
-    }
-    if (typeof gid !== "number") {
-      showHUD("Current tab is not in a group")
-      resolve(0)
-      return
-    }
-    if (action === "toggleCollapse") {
-      void Promise.all([
-        browser_.tabGroups.query({ windowId: tab.windowId }),
-        Q_(Tabs_.query, { windowId: tab.windowId })
-      ]).then(([groups, tabs]): void => {
-        const g = groups.find(i => i.id === gid)
-        if (!g) { resolve(0); return }
-        const nextCollapsed = !g.collapsed
-        const finishCollapse = (): void => {
-          void browser_.tabGroups.update(gid, { collapsed: nextCollapsed }).then((): void => {
-            showHUD(`${nextCollapsed ? "Collapsed" : "Expanded"} group "${g.title || "(Untitled)"}"`)
-            resolve(1)
-          }, (): void => {
-            showHUD("Failed to toggle group collapse")
-            resolve(0)
-          })
-        }
-        if (nextCollapsed && tabs && tabs.length > 1) {
-          const collapsedIds = new Set!(groups.filter(i => i.collapsed).map(i => i.id))
-          let groupStart = -1, groupEnd = -1
-          for (let i = 0; i < tabs.length; i++) {
-            if (getGroupId(tabs[i]) === gid) {
-              if (groupStart < 0) { groupStart = i }
-              groupEnd = i
-            }
-          }
-          const isVisibleOutside = (t: Tab): boolean => {
-            const tg = getGroupId(t)
-            return tg !== gid && (typeof tg !== "number" || !collapsedIds.has(tg))
-          }
-          let target: Tab | null = null
-          for (let i = groupEnd + 1; i < tabs.length; i++) {
-            if (isVisibleOutside(tabs[i])) { target = tabs[i]; break }
-          }
-          if (!target) {
-            for (let i = groupStart - 1; i >= 0; i--) {
-              if (isVisibleOutside(tabs[i])) { target = tabs[i]; break }
-            }
-          }
-          if (!target) {
-            target = (groupEnd + 1 < tabs.length ? tabs[groupEnd + 1]
-                : groupStart > 0 ? tabs[groupStart - 1] : null)
-          }
-          if (target) {
-            selectTab(target.id, (): void => {
-              runtimeError_()
-              finishCollapse()
-            })
-            return
-          }
-        }
-        finishCollapse()
-      }, (): void => { resolve(0) })
-    } else if (action === "close") {
-      void Promise.all([
-        browser_.tabGroups.query({ windowId: tab.windowId }),
-        Q_(Tabs_.query, { windowId: tab.windowId })
-      ]).then(([groups, tabs]): void => {
-        const groupTabs = (tabs || []).filter(t => getGroupId(t) === gid)
-        if (!groupTabs.length) { resolve(0); return }
-        const g = groups.find(i => i.id === gid)
-        const name = g && g.title || "(Untitled)"
-        Tabs_.remove(groupTabs.map(t => t.id), (): void => {
-          const err = runtimeError_()
-          if (err) { resolve(0); return }
-          showHUD(`Closed group "${name}" (${groupTabs.length} tab${groupTabs.length === 1 ? "" : "s"})`)
-          resolve(1)
-        })
-      }, (): void => { resolve(0) })
-    } else if (action === "moveToNewWindow") {
-      void Promise.all([
-        browser_.tabGroups.query({ windowId: tab.windowId }),
-        Q_(Tabs_.query, { windowId: tab.windowId })
-      ]).then(([groups, tabs]): void => {
-        const allTabs = tabs || []
-        const groupTabs = allTabs.filter(t => getGroupId(t) === gid)
-        if (!groupTabs.length || groupTabs.length >= allTabs.length) {
-          showHUD("Group is already the only tabs in this window")
-          resolve(0)
-          return
-        }
-        const g = groups.find(i => i.id === gid)
-        const name = g && g.title || "(Untitled)"
-        Windows_.create({ incognito: tab.incognito, focused: true }, (newWnd): void => {
-          if (!newWnd || runtimeError_()) { resolve(0); return }
-          const tempTabId = newWnd.tabs && newWnd.tabs[0] ? newWnd.tabs[0].id : -1
-          browser_.tabGroups.move(gid, { index: -1, windowId: newWnd.id }, (): void => {
-            if (runtimeError_()) {
-              tempTabId >= 0 && Tabs_.remove(tempTabId, runtimeError_)
-              showHUD("Failed to move group to new window")
-              resolve(0)
-              return
-            }
-            tempTabId >= 0 && Tabs_.remove(tempTabId, runtimeError_)
-            selectTab(tab.id, runtimeError_)
-            showHUD(`Moved group "${name}" to new window`)
-            resolve(1)
-          })
-        })
-      }, (): void => { resolve(0) })
-    } else {
-      resolve(0)
-    }
+    })
   },
   /* kBgCmd.setMediaSpeed: */ (resolve): void | kBgCmd.setMediaSpeed => {
     const opt = get_cOptions<C.setMediaSpeed>()

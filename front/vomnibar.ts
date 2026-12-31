@@ -185,6 +185,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
 
   isActive_: false,
   options_: null as never as VomnibarNS.ContentOptions,
+  renameGroup_: -1,
   inputText_: "",
   lastQuery_: null as string | null,
   useInput_: true,
@@ -310,6 +311,8 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     a.total_ = a.lastKey_ = a.inOldShift_ = a.wheelDelta_ = VUtils_.timeCache_ = 0
     a.docZoom_ = 1;
     a.options_ = a.completions_ = a.onUpdate_ = a.isHttps_ = a.baseHttps_ = a.lastQuery_ = null as never
+    a.renameGroup_ = -1
+    a.list_.classList.remove("renaming")
     a.mode_.q = a.inputText_ = a.resMode_ = ""
     a.mode_.o = "omni";
     a.mode_.t = CompletersNS.SugType.Empty;
@@ -629,6 +632,26 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   onKeydown_ (event: KeyboardEventToPrevent): void {
     const a = Vomnibar_, n = event.keyCode, focused = a.focused_,
     { mapped, key } = n !== kKeyCode.ime ? a.getMappedKey_(event) : { mapped: false, key: "" }
+    if (a.renameGroup_ >= 0) {
+      if (n === kKeyCode.enter && !event.repeat) {
+        const req: Req.fg<kFgReq.tabGroup> = { H: kFgReq.tabGroup, a: "rename", g: a.renameGroup_, t: a.input_.value.trim() }
+        a.doEnter_ = [(): void => { VPort_ && VPort_.post_(req) }, ReuseType.current]
+        a.hide_()
+      } else if (n === kKeyCode.esc) { a.hide_() }
+      else { a.keyResult_ = SimpleKeyResult.Suppress }
+      return
+    }
+    if (event.key === "F2" && !a.timer_ && a.selection_ >= 0) {
+      const item = a.completions_[a.selection_]
+      if (item.e === "group" && typeof item.s === "number" && item.s >= 0) {
+        a.renameGroup_ = item.s
+        a.list_.classList.add("renaming")
+        a.input_.value = item.u
+        a.input_.focus()
+        a.input_.select()
+        return
+      }
+    }
     a.lastKey_ = (!(Build.OS & kBOS.MAC) || Build.OS !== kBOS.MAC as number && a.os_ || !event.metaKey) ? n : 0
     a.inOldShift_ = event.shiftKey && (n === kKeyCode.shiftKey && !event.repeat ? false
         : n !== kKeyCode.shiftKey && key.length === 1 || a.inOldShift_)
@@ -982,8 +1005,11 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     const useItem = sel >= 0, testUrl = options.testUrl
     const item: SuggestionE | UrlInfo = useItem ? a.completions_[sel] : { u: a.input_.value.trim() }
     if ((useItem && (item as SuggestionE).e === "group") || (!useItem && a.mode_.o === "group")) {
+      const jump = !!(eventKey & KeyStat.shiftKey) || event == null && a.actionType_ === ReuseType.current
+      if (jump && (!useItem || typeof item.s !== "number" || item.s < 0)) { return }
       const groupReq: Req.fg<kFgReq.tabGroup> = {
         H: kFgReq.tabGroup,
+        a: jump ? "jump" : undefined,
         g: useItem ? item.s as number : -2,
         t: item.u
       }
@@ -1241,6 +1267,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   },
   OnInput_ (this: void, event: InputEvent): void {
     const a = Vomnibar_, s0 = a.lastQuery_
+    if (a.renameGroup_ >= 0) { return }
     let s1 = a.input_.value, str = s1.trim(), inputType: number = a.inputType_
     a.blurWanted_ = a.inputType_ = a._nearWheelHasDeltaXY = a._nearWheelDeltaLimited = 0
     if (Build.BTypes & BrowserType.Chrome && s1 === "/" && a.isEdg_ && a.input_.selectionEnd && !event.isComposing) {
@@ -1249,7 +1276,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     if (str === (a.selection_ === -1 || a.isSelOriginal_ ? s0 : a.lastParsed_.trim()||a.completions_[a.selection_].t)) {
       return;
     }
-    if (a.matchType_ === CompletersNS.MatchType.emptyResult && s0 !== null && str.startsWith(s0)) {
+    if (a.mode_.o !== "tab" && a.matchType_ === CompletersNS.MatchType.emptyResult && s0 !== null && str.startsWith(s0)) {
       if (!str.includes(" /", s0.length) || (<RegExpOne> /^\/|\s\//).test(str.slice(0, s0.length - 1))
           || !(a.mode_.e ? a.mode_.e & CompletersNS.SugType.kBookmark : "bomni bookmarks".includes(a.mode_.o))) {
         return

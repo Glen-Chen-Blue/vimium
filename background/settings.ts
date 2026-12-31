@@ -23,6 +23,10 @@ let toSaveCache: SafeDict<unknown> | null = null
 export let needToUpgradeSettings_ = 0
 
 export const legacyStorage_mv2_ = Build.MV3 ? null : localStorage
+// Ignore legacy/imported overrides without deleting the user's stored preferences.
+const fixedOptions: readonly (keyof SettingsWithDefaults)[] = [
+  "smoothScroll", "filterLinkHints", "mouseReachable", "regexFindMode", "preferBrowserSearch", "autoDarkMode"
+]
 export const local_ = browser_.storage.local
 export const ready_: Promise<number> = Promise.all([
   OnFirefox ? browser_.runtime.getBrowserInfo().then((info): 0 | void => {
@@ -73,6 +77,7 @@ export const ready_: Promise<number> = Promise.all([
         }
       }
     }
+    for (const key of fixedOptions) { cache[key] = defaults_[key] }
     const done = n + Object.keys(items).length
     set_hasEmptyLocalStorage_(done === 0)
     return done
@@ -92,6 +97,7 @@ export const ready_: Promise<number> = Promise.all([
 void ready_.then((): void => { onInit_ && onInit_() })
 
 export const set_ = <K extends keyof SettingsWithDefaults> (key: K, value: SettingsWithDefaults[K]): void => {
+    if (fixedOptions.includes(key)) { return }
     (settingsCache_ as Generalized<SettingsWithDefaults>)[key] = value
     if (!toSaveCache) { toSaveCache = safeObj_(), setTimeout(saveAllLocally, 0) }
     const initial = defaults_[key as PersistentKeys]

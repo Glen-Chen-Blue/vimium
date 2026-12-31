@@ -2,7 +2,7 @@ import {
   bookmarkCache_, Completion_, os_, CurCVer_, curTabId_, curWndId_, historyCache_, OnChrome, OnFirefox,
   blank_, recencyForTab_, searchEngines_, evalVimiumUrl_, OnEdge, CONST_
 } from "./store"
-import { browser_, getCurTab, getGroupId, getTabUrl, isTabMuted, Q_, Tabs_, tabsGet } from "./browser"
+import { browser_, getGroupId, getTabUrl, isTabMuted, Q_, Tabs_ } from "./browser"
 import * as BgUtils_ from "./utils"
 import { convertToUrl_, lastUrlType_, createSearch_ } from "./normalize_urls"
 import { fixCharsInUrl_ } from "./parse_urls"
@@ -27,6 +27,33 @@ import kVisibility = CompletersNS.kVisibility
 
 type Domain = CompletersNS.Domain;
 
+let groupCache: Promise<chrome.tabGroups.TabGroup[]> | null = null
+let groupTabsCache: Promise<Tab[] | undefined> | null = null
+let cacheTimer = 0
+const invalidateGroups = (): void => {
+  groupCache = groupTabsCache = null
+  if (cacheTimer) { clearTimeout(cacheTimer); cacheTimer = 0 }
+  MatchCacheManager_.cacheTabs_(null)
+}
+const getGroups = (): Promise<chrome.tabGroups.TabGroup[]> => {
+  if (!cacheTimer) { cacheTimer = setTimeout(invalidateGroups, GlobalConsts.TabCacheLifeTime) }
+  return groupCache || (groupCache = browser_.tabGroups.query({}))
+}
+if (OnChrome && browser_.tabGroups) {
+  for (const event of [browser_.tabGroups.onCreated, browser_.tabGroups.onRemoved,
+      browser_.tabGroups.onUpdated, browser_.tabGroups.onMoved]) { event.addListener(invalidateGroups) }
+  Tabs_.onCreated.addListener(invalidateGroups)
+  Tabs_.onRemoved.addListener(invalidateGroups)
+  Tabs_.onMoved.addListener(invalidateGroups)
+  Tabs_.onAttached.addListener(invalidateGroups)
+  Tabs_.onActivated.addListener(invalidateGroups)
+  Tabs_.onUpdated.addListener((_id, change) => {
+    if ("url" in change || "title" in change || "pinned" in change || "audible" in change
+        || "discarded" in change || "mutedInfo" in change || "groupId" in change) { invalidateGroups() }
+  })
+}
+
+let tabFilters: string[] = []
 interface Completer {
   filter_ (query: CompletersNS.QueryStatus, index: number): void;
 }
@@ -493,11 +520,13 @@ tabEngine = {
           tabEngine.performSearch_(query, pendingTabs!, groupMap)
         }
       }
-      void browser_.tabGroups.query({}).then((groups): void => {
+      void getGroups().then((groups): void => {
         groupMap = new Map(groups.map(g => [g.id, g]))
         tryRun()
       }, tryRun)
       requireNormalOrIncognitoTabs_(wantInCurrentWindow, otherFlags, (_q, tabs): void => {
+        if (query.o) { return }
+        MatchCacheManager_.cacheTabs_(tabs)
         pendingTabs = tabs
         tryRun()
       }, query)
@@ -534,9 +563,31 @@ tabEngine = {
     }, 0)
     curTab = !curTab && marks ? tabs0.filter(i => i.id === curTabId)[0] : curTab
     const groupId = marks && curTab ? getGroupId(curTab) : null
+    const counts = new Map<string, number>()
+    if (tabFilters.includes(":dup")) {
+      for (const t of tabs0) {
+        if (!t.url || tabsInNormal && t.incognito || tabFilters.includes(":window") && t.windowId !== curWndId_) { continue }
+        const key = +t.incognito + t.url
+        counts.set(key, (counts.get(key) || 0) + 1)
+      }
+    }
     for (const tab of tabs0) {
       if (!wantInCurrentWindow && tabsInNormal && tab.incognito) { continue }
       const url = getTabUrl(tab)
+      const tabGid = getGroupId(tab)
+      const tabGroup = groupMap && typeof tabGid === "number" ? groupMap.get(tabGid) : null
+      if (tabFilters.length && !tabFilters.every(f => {
+        switch (f) {
+        case ":window": return tab.windowId === curWndId_
+        case ":audio": return !!tab.audible
+        case ":mute": return !!isTabMuted(tab)
+        case ":pin": return tab.pinned
+        case ":sleep": return !!tab.discarded
+        case ":ungrouped": return tabGid == null
+        case ":dup": return (counts.get(+tab.incognito + url) || 0) > 1
+        default: return !!tabGroup?.title?.toLowerCase().includes(f.slice(1))
+        }
+      })) { continue }
       let text = tab.text || (tab.text = UrlDecoder_.decodeURL_(url, tab.incognito ? "" : url))
       let title = tab.title
       if (marks) {
@@ -557,8 +608,6 @@ tabEngine = {
             : groupId && getGroupId(tab) === groupId ? marks & 0x800 && (title += " :grouped")
             : marks & 0x1000 && (title += " :ungrouped")
       }
-      const tabGid = groupMap ? getGroupId(tab) : null
-      const tabGroup = groupMap && typeof tabGid === "number" ? groupMap.get(tabGid) : null
       if (tabGroup && tabGroup.title) {
         title += " " + tabGroup.title
       }
@@ -996,18 +1045,14 @@ tabGroupEngine = {
       Completers.next_([], SugType.tabGroup)
       return
     }
-    const curTabPromise = curTabId_ >= 0
-        ? Q_(tabsGet, curTabId_).then(tab => tab || Q_(getCurTab).then(tabs => tabs && tabs[0]))
-        : Q_(getCurTab).then(tabs => tabs && tabs[0])
-    void Promise.all([
-      curTabPromise,
-      browser_.tabGroups.query({}),
-      Q_(Tabs_.query, {})
-    ]).then(([curTab, groups, allTabs]): void => {
+    void Promise.all([getGroups(), groupTabsCache || (groupTabsCache = Q_(Tabs_.query, {}))])
+    .then(([groups, allTabs]): void => {
       if (query.o) { return }
+      const curTab = allTabs && allTabs.find(t => t.id === curTabId_)
       const tabCounts = new Map<number, number>()
-      if (allTabs) {
+      if (allTabs && curTab) {
         for (const tab of allTabs) {
+          if (tab.incognito !== curTab.incognito) { continue }
           const gid = getGroupId(tab)
           if (typeof gid === "number") {
             tabCounts.set(gid, (tabCounts.get(gid) || 0) + 1)
@@ -1038,7 +1083,7 @@ tabGroupEngine = {
         }
       }
 
-      const sortedGroups = groups.slice().sort((a, b) =>
+      const sortedGroups = groups.filter(g => tabCounts.has(g.id)).sort((a, b) =>
         (a.windowId === curWnd ? 0 : 1) - (b.windowId === curWnd ? 0 : 1)
       )
       let exactMatch = false
@@ -1049,11 +1094,11 @@ tabGroupEngine = {
         if (queryStr && gTitle.toLowerCase() === queryLower) {
           exactMatch = true
         }
-        if (g.id === curGroupId) { continue }
+
         if (noFilter || match2_(g.color, displayTitle)) {
           const count = tabCounts.get(g.id) || 0
           const sameWnd = g.windowId === curWnd
-          const meta = `${count} tab${count === 1 ? "" : "s"} \u00b7 ${g.color}${sameWnd ? "" : " \u00b7 other window"}`
+          const meta = `${count} tab${count === 1 ? "" : "s"} \u00b7 ${g.color}${sameWnd ? "" : " \u00b7 other window"} · F2 rename · ⇧Enter focus`
           const score = noFilter
               ? (sameWnd ? 5000 : 1000) - idx
               : (sameWnd ? 4000 : 2000)
@@ -1285,6 +1330,15 @@ Completion_.filter_ = (query: string, options: CompletersNS.FullOptions, callbac
         mayRawQueryChangeNextTime_ = mayRawQueryChangeNextTime_ && str.includes("\uff1a")
             && !(<RegExpOne> /\uff1a([^\/\d]|\d[^\0-\xff])/).test(str)
       }
+    }
+    tabFilters = []
+    if (arr === knownCs.tab) {
+      queryTerms = queryTerms.filter(term => {
+        const f = term.toLowerCase()
+        if (!(<RegExpOne> /^(@.+|:(audio|mute|pin|dup|sleep|window|ungrouped))$/).test(f)) { return true }
+        tabFilters.push(f)
+        return false
+      })
     }
     showThoseInBlocklist = !omniBlockList_
         || !(otherFlags & CompletersNS.QueryFlags.NeverMasked) && BlockListFilter_.IsExpectingHidden_(queryTerms)

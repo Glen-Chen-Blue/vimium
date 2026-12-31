@@ -241,7 +241,6 @@ export abstract class Option_<T extends keyof AllowedOptions> {
 
   static all_ = {} as { [N in keyof AllowedOptions]: OptionType<N> }
   static syncToFrontend_: Array<keyof SettingsNS.AutoSyncedNameMap> = null as never
-  static onFgCacheUpdated_: (() => void) | null = null
   static suppressPopulate_ = false
 
   constructor (element: HTMLElement, onUpdated: () => unknown) {
@@ -253,8 +252,6 @@ export abstract class Option_<T extends keyof AllowedOptions> {
     this.locked_ = false
     if (field in bgSettings_.valuesToLoad_) {
       onUpdated = this._onCacheUpdated.bind(this, onUpdated);
-    } else if (field === "autoDarkMode" || field === "autoReduceMotion") {
-      onUpdated = this._manuallySyncCache.bind(this, onUpdated);
     }
     this.onUpdated_ = debounce_(onUpdated, 330, this, 1);
     this.init_(element)
@@ -318,7 +315,6 @@ export abstract class Option_<T extends keyof AllowedOptions> {
   doesPopulateOnSave_ (_val: AllowedOptions[T]): boolean { return false }
   areEqual_ (this: Option_<T>, old: AllowedOptions[T], newVal: AllowedOptions[T]): boolean { return old === newVal }
   _onCacheUpdated: (this: Option_<T>, onUpdated: (this: Option_<T>) => unknown) => void;
-  _manuallySyncCache: (this: Option_<T>, onUpdated: (this: Option_<T>) => unknown) => void;
   atomicUpdate_: (this: Option_<T> & {element_: TextElement}, value: string, undo: boolean, locked: boolean) => void;
 
   static saveOptions_: (this: void) => Promise<boolean>

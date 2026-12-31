@@ -639,6 +639,7 @@ const defaultKeyMappings_: string =
   " T "    +AsC_("Vomnibar.activateTabs")                  + " <a-f> " + AsC_("LinkHints.activateWithQueue")          +
   " <c-g> "+AsC_("Vomnibar.activateTabGroups")             +
   " gC "   +AsC_("toggleTabGroupCollapse")                 + " gO "    + AsC_("focusTabGroup")                         +
+  " gR "   +AsC_("reloadTabGroup")                      + " gD "    + AsC_("closeDuplicateTabs")                     +
   " gX "   +AsC_("closeTabGroup")                          + " gW "    + AsC_("moveTabGroupToNewWindow")               +
   " yv "   +AsC_("LinkHints.activateSelect")               + " yi "    + AsC_("LinkHints.activateCopyImage")          +
   (Build.NDEBUG ? "" : ` <a-s-f12> ${AsC_("debugBackground")} <s-f12> ${CNameLiterals.focusOptions}`)
@@ -769,6 +770,8 @@ export const availableCommands_: { readonly [key in kCName]: CommandsNS.Descript
   joinTabs: [ kBgCmd.joinTabs, kCxt.bg, 0 ],
   lastTab: [ kBgCmd.goToTab, kCxt.bg, 0, { $count: -1, absolute: true } ],
   mainFrame: [ kBgCmd.mainFrame, kCxt.bg, 1 ],
+  reloadTabGroup: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "reload" } ],
+  closeDuplicateTabs: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "deduplicate" } ],
   closeTabGroup: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "close" } ],
   focusTabGroup: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "focus" } ],
   moveTabGroupToNewWindow: [ kBgCmd.tabGroupAction, kCxt.bg, 1, { action: "moveToNewWindow" } ],

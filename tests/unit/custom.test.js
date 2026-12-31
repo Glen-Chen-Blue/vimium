@@ -1,0 +1,148 @@
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { readFileSync } = require('node:fs')
+const { runInNewContext } = require('node:vm')
+const ts = require('typescript')
+
+// Run the actual background modules with a new global scope for each worker wake-up.
+function load(name, dependencies, globals = {}) {
+  const source = readFileSync(`background/${name}.ts`, 'utf8')
+  const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 })
+  const exports = {}
+  runInNewContext(js, { exports, require: () => dependencies, Build: { MV3: true }, ...globals })
+  return exports
+}
+
+const tick = () => new Promise(resolve => setImmediate(resolve))
+
+function timers() {
+  let now = 100000
+  const storage = {}, alarms = new Map(), notifications = [], handlers = {}
+  const event = name => ({ addListener(fn) { handlers[name] = fn } })
+  let badgeSchedules = 0
+  const browser_ = {
+    storage: { local: {
+      get: (_, cb) => cb(structuredClone(storage)),
+      set(data, cb) { Object.assign(storage, structuredClone(data)); cb() }
+    } },
+    runtime: { onMessage: event('message') },
+    alarms: {
+      onAlarm: event('alarm'),
+      create(name, options) {
+        if (options.periodInMinutes) { badgeSchedules++ }
+        alarms.set(name, { name, scheduledTime: options.when })
+      },
+      getAll: cb => cb([...alarms.values()]),
+      clear: name => alarms.delete(name)
+    },
+    notifications: {
+      onButtonClicked: event('button'), onClicked: event('click'), onClosed: event('closed'),
+      create: id => notifications.push(id), clear() {}
+    }
+  }
+  function boot() {
+    const api = load('timers', {
+      browser_, framesForTab_: new Map(), runtimeError_() {}, showHUD() {}, openTimerDonePopup() {}
+    }, { Date: { now: () => now } })
+    api.initTimers_()
+    return api
+  }
+  return { boot, handlers, notifications, storage, alarms, advance(ms) { now += ms }, schedules: () => badgeSchedules }
+}
+
+test('late alarms, list refresh and duplicate wake-ups deliver each completion once', async () => {
+  const env = timers(), api = env.boot()
+  const a = await api.startTimer_('A', 10), b = await api.startTimer_('B', 10)
+  env.advance(16000)
+  await api.getTimersState_()
+  for (const t of [a, b]) { env.handlers.alarm({ name: `vc_timer:${t.id}` }) }
+  env.boot().restoreTimers_()
+  await tick()
+  assert.deepEqual(env.notifications, [a, b].map(t => 'vc_timer_done:' + t.id))
+  assert.equal(env.storage.vc_timers.active.length, 0)
+})
+
+test('notification and popup cannot restart the same timer twice after worker restart', async () => {
+  const env = timers(), api = env.boot()
+  await api.startTimer_('Break', 60)
+  env.advance(60000)
+  env.boot().restoreTimers_()
+  await tick()
+  const noteId = env.notifications[0]
+  assert.ok(noteId)
+  env.boot()
+  env.handlers.button(noteId, 0)
+  env.handlers.message({ vcTimerAction: 'restart', noteId }, {}, () => {})
+  await tick()
+  const { active, finished } = env.storage.vc_timers
+  assert.equal(active.length, 1)
+  assert.equal(active[0].name, 'Break')
+  assert.equal(active[0].durationSec, 60)
+  assert.equal(finished.length, 0)
+})
+
+test('badge is not rescheduled every tick; paused timers ignore stale alarms', async () => {
+  const env = timers(), api = env.boot()
+  const timer = await api.startTimer_('Focus', 120)
+  env.handlers.alarm({ name: 'vc_timer_badge' })
+  env.boot().restoreTimers_()
+  await tick()
+  assert.equal(env.schedules(), 1)
+  const restored = env.boot()
+  await restored.toggleActiveTimer_(timer.id)
+  env.advance(130000)
+  env.handlers.alarm({ name: 'vc_timer:' + timer.id })
+  await tick()
+  assert.equal(env.notifications.length, 0)
+  assert.equal(env.storage.vc_timers.active[0].paused, true)
+  assert.equal(env.alarms.has('vc_timer_badge'), false)
+})
+
+function windowFixture(tabs, groups = []) {
+  const session = {}, removed = [], reloaded = []
+  const browser_ = {
+    storage: { session: {
+      get: async () => structuredClone(session), set: async data => Object.assign(session, structuredClone(data)),
+      remove: async key => delete session[key]
+    } },
+    tabGroups: {
+      query: async () => structuredClone(groups),
+      update: async (id, patch) => Object.assign(groups.find(g => g.id === id), patch)
+    }
+  }
+  const deps = {
+    browser_, OnChrome: true, Windows_: { onRemoved: { addListener() {} } },
+    Tabs_: {
+      query: ({ windowId }) => tabs.filter(t => t.windowId === windowId),
+      remove(ids) { removed.push(...ids); return null },
+      reload(id, _, cb) { reloaded.push(id); cb() }
+    },
+    getGroupId: t => t.groupId ?? null, Q_: async (fn, arg) => fn(arg), runtimeError_() {},
+    selectTab(id, cb) { tabs.forEach(t => { t.active = t.id === id }); cb(tabs.find(t => t.active)) }
+  }
+  return { removed, reloaded, run: action => load('tab_groups', deps).tabGroupAction_(tabs.find(t => t.active), action) }
+}
+
+test('duplicate cleanup respects active, pinned, audible, navigating and other-window tabs', async () => {
+  const tabs = [{}, { active: true }, { pinned: true }, { audible: true }, { pendingUrl: 'https://new/' },
+    { windowId: 2 }, {}, { url: 'https://a/#different' }].map((t, id) => ({ id, windowId: 1, url: 'https://a/', ...t }))
+  const fixture = windowFixture(tabs)
+  await fixture.run('deduplicate')
+  assert.deepEqual(fixture.removed, [0, 6])
+})
+
+test('focus and collapse restore across workers; group reload stays in scope', async () => {
+  const tabs = [1, 1, 2, 3].map((groupId, id) => ({ groupId, id, index: id, active: id === 0, windowId: 1 }))
+  const groups = [1, 2, 3].map(id => ({ id, collapsed: id === 2 }))
+  const fixture = windowFixture(tabs, groups)
+  await fixture.run('focus')
+  assert.deepEqual(groups.map(g => g.collapsed), [false, true, true])
+  await fixture.run('focus')
+  assert.deepEqual(groups.map(g => g.collapsed), [false, true, false])
+  await fixture.run('toggleCollapse')
+  assert.ok(tabs[3].active)
+  await fixture.run('toggleCollapse')
+  assert.ok(tabs[0].active)
+  await fixture.run('reload')
+  assert.deepEqual(fixture.reloaded, [0, 1])
+})

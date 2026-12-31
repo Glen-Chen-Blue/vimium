@@ -3,7 +3,7 @@ import {
   keydownEvents_, set_chromeVer_, set_clickable_, set_fgCache, set_isLocked_, OnChrome, OnFirefox, safeCall, recordLog,
   set_isEnabled_, set_onWndFocus, onWndFocus, timeout_, safer, set_os_, safeObj, set_keydownEvents_, setupEventListener,
   interval_, getTime, vApi, locHref, set_firefoxVer_, firefoxVer_, os_, isAsContent, isIFrameInAbout_,
-  OnEdge, inherited_, clearTimeout_, setupTimerFunc_cr_mv3, set_weakRef_ff, weakRef_ff, deref_, set_confVersion
+  OnEdge, inherited_, clearTimeout_, setupTimerFunc_cr_mv3, set_weakRef_ff, weakRef_ff, weakRef_not_ff, deref_, set_confVersion
 } from "../lib/utils"
 import { set_keyIdCorrectionOffset_old_cr_, handler_stack, suppressTail_ } from "../lib/keyboard_utils"
 import {
@@ -37,23 +37,51 @@ import { hide as omniHide } from "./omni"
 let frame_mask: BOOL | 2 | undefined
 let needToRetryParentClickable: BOOL = 0
 let mediaSpeed_ = 1
-let mediaSpeedWatcher_: BOOL = 0
+type Media = Element & { playbackRate: number }
+const mediaRoots_: WeakRef<ShadowRoot>[] = []
+let liveMedia_: HTMLCollectionOf<Element>[] | undefined
+let nextShadowScan_ = 0
+let retries_ = new WeakMap!<Element, number[]>()
+const timerQueue_: BgReq[kBgReq.timerDone][] = []
 
-const applySpeedToEl_ = (el: Element & { playbackRate: number }): void => {
-  if (abs_(el.playbackRate - mediaSpeed_) > 0.001) {
-    try { el.playbackRate = mediaSpeed_ } catch { /* ignore */ }
+const applySpeedToEl_ = (el: Media): void => {
+  if (abs_(el.playbackRate - mediaSpeed_) <= 0.001) { return }
+  const now = Date.now(), attempts = retries_.get(el) || []
+  if (attempts.length === 3) {
+    if (now - attempts[0] < 2000) { return }
+    attempts.shift()
+  }
+  attempts.push(now)
+  retries_.set(el, attempts)
+  try { el.playbackRate = mediaSpeed_ } catch { /* unsupported playback rate */ }
+}
+
+const watchMedia_ = (root: Document | ShadowRoot, disable: boolean): void => {
+  for (const event of ["play", "loadedmetadata", "ratechange"]) {
+    setupEventListener(root, event, onMediaEvent_, disable, 1)
   }
 }
 
-const applyMediaSpeedInRoot_ = (root: Document | ShadowRoot): void => {
-  const media = root.querySelectorAll("video,audio")
-  for (let i = 0; i < media.length; i++) {
-    applySpeedToEl_(media[i] as Element & { playbackRate: number })
+// Live collections track inserted and detached players without observing every DOM mutation.
+const applyMediaSpeedInRoot_ = (root: Document | ShadowRoot, discover: boolean): void => {
+  if (root === doc) {
+    liveMedia_ ||= [doc.getElementsByTagName("video"), doc.getElementsByTagName("audio")]
+    for (const media of liveMedia_) {
+      for (let i = 0; i < media.length; i++) { applySpeedToEl_(media[i] as Media) }
+    }
+  } else {
+    const media = root.querySelectorAll("video,audio")
+    for (let i = 0; i < media.length; i++) { applySpeedToEl_(media[i] as Media) }
   }
+  if (!discover) { return }
   const all = root.querySelectorAll("*")
   for (let i = 0; i < all.length; i++) {
-    const sr = (all[i] as Element).shadowRoot
-    sr && (sr as ShadowRoot).querySelectorAll && applyMediaSpeedInRoot_(sr as ShadowRoot)
+    const sr = (all[i] as Element).shadowRoot as ShadowRoot | null
+    if (sr && typeof sr.querySelectorAll === "function") {
+      mediaRoots_.push(weakRef_not_ff!(sr))
+      watchMedia_(sr, mediaSpeed_ === 1)
+      applyMediaSpeedInRoot_(sr, true)
+    }
   }
 }
 
@@ -128,6 +156,11 @@ set_requestHandlers([
     requestHandlers[kBgReq.init] = null as never;
     OnChrome && request.d && set_port_(null) // in case `port.onDisconnect` was not triggered
     OnDocLoaded_(function (): void {
+      if (mediaSpeed_ !== 1) {
+        mediaRoots_.length = 0
+        applyMediaSpeedInRoot_(doc, true)
+        nextShadowScan_ = Date.now() + 30000
+      }
       set_onWndFocus(safePost.bind(0, <Req.fg<kFgReq.onFrameFocused>> { H: kFgReq.onFrameFocused }))
       isTop || docHasFocus_() && onWndFocus()
       isTop || timeout_(function (): void {
@@ -292,22 +325,28 @@ set_requestHandlers([
     !req && runtime_port || runtimeConnect(updates)
   }) satisfies VApiTy["q"],
   /* kBgReq.mediaSpeed: */ (req: BgReq[kBgReq.mediaSpeed]): void => {
+    if (mediaSpeed_ === req.s && !req.r) { return }
     mediaSpeed_ = req.s
-    if (!mediaSpeedWatcher_ && mediaSpeed_ !== 1) {
-      mediaSpeedWatcher_ = 1
-      setupEventListener(doc, "play", onMediaEvent_, 0, 1)
-      setupEventListener(doc, "playing", onMediaEvent_, 0, 1)
-      setupEventListener(doc, "loadedmetadata", onMediaEvent_, 0, 1)
-      setupEventListener(doc, "ratechange", onMediaEvent_, 0, 1)
+    retries_ = new WeakMap!()
+    watchMedia_(doc, req.s === 1)
+    const discover = doc.readyState !== "loading" && Date.now() >= nextShadowScan_
+    if (discover) {
+      nextShadowScan_ = Date.now() + 30000
+      mediaRoots_.length = 0
+    } else {
+      for (let i = mediaRoots_.length; i--;) {
+        const sr = deref_(mediaRoots_[i])
+        if (!sr || !sr.isConnected) { mediaRoots_.splice(i, 1); continue }
+        watchMedia_(sr, req.s === 1)
+        applyMediaSpeedInRoot_(sr, false)
+      }
     }
-    applyMediaSpeedInRoot_(doc)
+    applyMediaSpeedInRoot_(doc, discover)
   },
   /* kBgReq.timerDone: */ (req: BgReq[kBgReq.timerDone]): void => {
     if (!isHTML_()) { return }
     const docEl = docEl_unsafe_()
-    if (!docEl) { return }
-    const prev = doc.getElementById("vc-timer-done-host")
-    prev && removeEl_s(prev as SafeElement)
+    if (!docEl || timerQueue_.push(req) > 1) { return }
     const host = createElement_("div")
     host.id = "vc-timer-done-host"
     host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;display:flex;"
@@ -357,9 +396,17 @@ set_requestHandlers([
     shadow.appendChild(card)
 
     const closeModal = (action: "restart" | "dismiss"): void => {
-      setupEventListener(0, "keydown", onKey, 1, 1)
-      removeEl_s(host)
-      post_({ H: kFgReq.timerAction, a: action, i: req.i, t: req.n, d: req.s })
+      if (timerQueue_[0] !== req) { return }
+      post_({ H: kFgReq.timerAction, a: action, i: req.i })
+      timerQueue_.shift()
+      if (timerQueue_.length) {
+        req = timerQueue_[0]
+        nameEl.textContent = req.n
+        metaEl.textContent = "Finished " + req.d + " countdown"
+      } else {
+        setupEventListener(0, "keydown", onKey, 1, 1)
+        removeEl_s(host)
+      }
     }
     const onKey = (ev: Event): void => {
       const e = ev as unknown as { key: string; preventDefault (): void; stopImmediatePropagation (): void }
@@ -369,6 +416,7 @@ set_requestHandlers([
         e.preventDefault(); e.stopImmediatePropagation(); closeModal("dismiss")
       }
     }
+    card.addEventListener("click", ev => ev.stopPropagation())
     btnRestart.addEventListener("click", (): void => { closeModal("restart") })
     btnDismiss.addEventListener("click", (): void => { closeModal("dismiss") })
     host.addEventListener("click", (ev): void => { if (ev.target === host) { closeModal("dismiss") } })

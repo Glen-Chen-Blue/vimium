@@ -11,7 +11,7 @@ import {
 } from "./browser"
 import { exclusionListening_, getExcluded_, exclusionListenHash_ } from "./exclusions"
 import { I18nNames, transEx_ } from "./i18n"
-import { getMediaSpeed_ } from "./timers"
+import { getMediaSpeed_ } from "./media_speed"
 
 declare const enum KKeep {
   None = 0, NormalWoPorts = 3, NormalWithPorts = 4, NormalFresh = 5,
@@ -145,10 +145,10 @@ export const OnConnect = (port: Frames.Port, type: PortType): void => {
       }
       return
     }
-    const curSpeed = getMediaSpeed_()
-    if (curSpeed !== 1) {
-      port.postMessage({ N: kBgReq.mediaSpeed, s: curSpeed })
-    }
+  }
+  const curSpeed = getMediaSpeed_()
+  if (curSpeed !== 1 || type & PortType.reconnect) {
+    port.postMessage({ N: kBgReq.mediaSpeed, s: curSpeed })
   }
   if (!OnChrome) { (port as Frames.BrowserPort).sender.tab = null as never }
   port.onDisconnect.addListener(onDisconnect)

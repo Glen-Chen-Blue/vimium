@@ -166,6 +166,10 @@ declare namespace chrome.tabs {
 }
 
 declare namespace chrome.tabGroups {
+  export const onCreated: chrome.events.Event<(group: TabGroup) => void>
+  export const onRemoved: typeof onCreated
+  export const onUpdated: typeof onCreated
+  export const onMoved: typeof onCreated
   interface TabGroup {
     id: number
     collapsed: boolean

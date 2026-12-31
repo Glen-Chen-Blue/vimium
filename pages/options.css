@@ -387,7 +387,7 @@ label:active {
   float: left;
   margin-right: 5px;
 }
-#linkHintCharacters, #linkHintNumbers {
+#linkHintCharacters {
   margin-top: 1px;
 }
 .min-height-4 {
@@ -411,10 +411,6 @@ label:active {
 #searchEngines {
   min-height: 117px;
   line-height: 18px;
-}
-#keyboard, #localeEncoding {
-  width: 165px;
-  text-align: center;
 }
 .info, .tip {
   color: #999;
@@ -588,36 +584,6 @@ label:active {
   overflow: hidden;
   padding: 0 7px;
   width: 76px;
-}
-#testKeyInput {
-  border-bottom: 0.5px solid gray;
-  border-width: var(--vc-tiny);
-  box-sizing: border-box;
-  display: inline-block;
-  height: 18px;
-  letter-spacing: 0.5px;
-  letter-spacing: var(--vc-tiny);
-  margin: -0.5px 0 0 1em;
-  min-width: 104px;
-  outline: none;
-  position: absolute;
-  padding: 1px 2.5px 0;
-  padding: calc(var(--vc-tiny) + 0.5px) calc(var(--vc-tiny) + 2px) 0;
-  text-align: center;
-}
-#testKeyInput:focus {
-  border-color: var(--vc-input-focus-border-color);
-}
-#testKeyInput:lang(zh) {
-  margin-top: 1.5px;
-}
-#testKeyInput.outline {
-  border-radius: 2px;
-  padding: 0.5px 2px 0;
-  border-style: solid;
-}
-#ignoreReadonly {
-  min-height: 92px;
 }
 #footer {
   background: #f3f3f3;

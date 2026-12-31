@@ -458,6 +458,8 @@ const commandGroups_: {
     , "moveTabRight", 1, "$group=true"
     , "toggleTabGroupCollapse"
     , "focusTabGroup"
+    , "reloadTabGroup"
+    , "closeDuplicateTabs"
     , "closeTabGroup"
     , "moveTabGroupToNewWindow"
     , "toggleContentSetting", 1, "$type=images"

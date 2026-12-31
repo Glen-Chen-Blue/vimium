@@ -421,18 +421,6 @@ Build.BTypes & BrowserType.Chrome && Build.MinCVer < BrowserVer.MinEnsuredES2017
 
 //#endregion
 
-if (OnChrome ? (Build.MinCVer >= BrowserVer.MinMediaQuery$PrefersColorScheme
-        || CurCVer_ > BrowserVer.MinMediaQuery$PrefersColorScheme - 1)
-    : OnFirefox ? (Build.MinFFVer >= FirefoxBrowserVer.MinMediaQuery$PrefersColorScheme
-        || CurFFVer_ > FirefoxBrowserVer.MinMediaQuery$PrefersColorScheme - 1)
-    : !OnEdge) {
-  type Keys = keyof SettingsNS.PersistentSettings
-  const storage = browser_.storage.local as { get <K extends Keys> (k: K, cb: (r: { [k in K]: any }) => void): void }
-  storage.get("autoDarkMode", (res): void => {
-    const value = res && res.autoDarkMode as SettingsNS.PersistentSettings["autoDarkMode"] | boolean;
-    (value === false || value === 1 || value === 0) && toggleDark_(value ? 1 : 0); return browser_.runtime.lastError
-  })
-}
 OnFirefox && browser_.runtime.getBrowserInfo().then((info): void => {
   CurFFVer_ = parseInt(info && info.version) || CurFFVer_
   BrowserName_ = info && info.name || ""

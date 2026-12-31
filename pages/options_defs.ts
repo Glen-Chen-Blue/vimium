@@ -1,6 +1,6 @@
 import {
-  CurCVer_, OnChrome, OnFirefox, $, $$, nextTick_, post_, enableNextTick_, kReadyInfo, toggleReduceMotion_, OnEdge,
-  CurFFVer_, OnSafari, prevent_, bTrans_
+  CurCVer_, OnChrome, OnFirefox, $, $$, nextTick_, post_, enableNextTick_, kReadyInfo, OnEdge,
+  CurFFVer_, OnSafari, prevent_
 } from "./async_bg"
 import type {
   AllowedOptions, Checker, PossibleOptionNames, KnownOptionsDataset, OptionErrorType, ExclusionRealNode,
@@ -16,9 +16,7 @@ Option_.syncToFrontend_ = []
 Option_.prototype._onCacheUpdated = function<T extends keyof SettingsNS.AutoSyncedNameMap
     > (this: Option_<T>, func: (this: Option_<T>) => unknown): void {
   const val = func.call(this) as SettingsNS.PersistentSettings[T]
-  if (this.field_ === "passEsc" || this.field_ === "ignoreReadonly") {
-    this.locked_ || this.normalize_(val)
-  } else if (VApi && !this.locked_) {
+  if (VApi && !this.locked_) {
     const shortKey = bgSettings_.valuesToLoad_[this.field_ as keyof SettingsNS.AutoSyncedNameMap]
     const p = shortKey in bgSettings_.complexValuesToLoad_ ? post_(kPgReq.updatePayload, { key: shortKey, val })
         : Promise.resolve(val)
@@ -29,21 +27,7 @@ Option_.prototype._onCacheUpdated = function<T extends keyof SettingsNS.AutoSync
         frame && void post_(kPgReq.updateOmniPayload, { key: shortKey,
             val: (val2 != null ? val2 : val as never) as SettingsNS.DirectlySyncedItems[typeof shortKey][1] })
       }
-      Option_.onFgCacheUpdated_?.()
     })
-  }
-}
-
-Option_.prototype._manuallySyncCache = function<T extends "autoDarkMode" | "autoReduceMotion"
-    > (this: Option_<T>, func: (this: Option_<T>) => unknown): void {
-  const rawVal = func.call(this) as SettingsNS.PersistentSettings[T]
-  if (this.locked_) { /* empty */ }
-  else if (this.field_ === "autoReduceMotion") {
-    const val = rawVal === 1 ? true : rawVal === 0 ? false : matchMedia("(prefers-reduced-motion: reduce)").matches
-    VApi && (VApi.z!.m = val)
-    toggleReduceMotion_(val)
-  } else {
-    this.onSave_()
   }
 }
 
@@ -355,42 +339,6 @@ export class NonEmptyTextOption_<T extends TextOptionNames> extends TextOption_<
   }
 }
 
-export class CssSelectorOption_<T extends "passEsc" | "ignoreReadonly"> extends NonEmptyTextOption_<T> {
-  override readRaw_ (): string {
-    const value = super.readRaw_()
-    return value.replace(<RegExpOne> /:default\([^)]*\)/, GlobalConsts.kCssDefault)
-  }
-  override formatValue_(value: string): string {
-    value = value.replace(<RegExpG & RegExpSearchable<1>> /(?:^# |\/\/)[^\n]*|([,>] ?)(?!$|\n)/g, (full, s): string => {
-      return s ? s !== ">" ? ", " : " > " : full
-    })
-    value = value.replace(<RegExpOne&RegExpSearchable<2>>/(^|\n):default(?!\()(, \S)?/, (_, prefix, suffix): string => {
-      const val_with_default = `${GlobalConsts.kCssDefault}(${this.getRealDefault()})`
-      return prefix + CssSelectorOption_.WrapAndOutput_(val_with_default) + (suffix ? ",\n" + suffix[2] : "")
-    })
-    return value
-  }
-  getRealDefault(): string {
-    return bTrans_((this.field_ === "passEsc" ? "" + kTip.defaultPassEsc : "" + kTip.defaultIgnoreReadonly))
-  }
-  static WrapAndOutput_ (line: string): string {
-    const hostSep = line.indexOf("##")
-    let str = hostSep >= 0 ? line.slice(0, hostSep + 2) : ""
-    let output = ""
-    line = hostSep >= 0 ? line.slice(hostSep + 2) : line
-    line = line.replace(<RegExpSearchable<1>> /,|>/g, s => s === "," ? ", " : " > ").trimRight()
-    for (const i of line.split(", ")) {
-      if (str && str.length + i.length > 62) {
-        output = str.endsWith("#") ? str : (output ? output + "\n" : "") + str + ","
-        str = "  " + i
-      } else {
-        str = str ? str + (str.endsWith("#") ? "" : ", ") + i : i
-      }
-    }
-    return str ? (output ? output + "\n" : "") + str.trimRight() : output
-  }
-}
-
 export type JSONOptionNames = PossibleOptionNames<object>
 export class JSONOption_<T extends JSONOptionNames> extends TextOption_<T> {
   override formatValue_ (obj: AllowedOptions[T]): string {
@@ -576,7 +524,7 @@ export const createNewOption_ = ((): <T extends keyof AllowedOptions> (_element:
   const types = {
     Number: NumberOption_, Boolean: BooleanOption_,
     Text: TextOption_, NonEmptyText: NonEmptyTextOption_, JSON: JSONOption_, MaskedText: MaskedText_,
-    ExclusionRules: ExclusionRulesOption_, CssSelector: CssSelectorOption_,
+    ExclusionRules: ExclusionRulesOption_,
   }
   const createOption = <T extends keyof AllowedOptions> (element: HTMLElement): Option_<T> => {
     const cls = types[(element.dataset as KnownOptionsDataset).model as "Text"]
@@ -663,154 +611,16 @@ export const onKeyMappingsError_ = (err: string | true): void => {
   : keyMappingsOption_.showError_(err)
 }
 
-const linkHintCharactersOption_ = Option_.all_.linkHintCharacters
-const linkHintNumbersOption_ = Option_.all_.linkHintNumbers
-const filterLinkHintsOption_ = Option_.all_.filterLinkHints
-linkHintCharactersOption_.onSave_ = linkHintNumbersOption_.onSave_ = function (): void {
-  this.showError_(!this.element_.style.display && this.previous_.length < GlobalConsts.MinHintCharSetSize
-      ? "Too few characters for LinkHints" : "")
-}
-if (filterLinkHintsOption_) {
-filterLinkHintsOption_.onSave_ = function (): void {
-  nextTick_((): void => {
-    const enableFilterLinkHints = filterLinkHintsOption_.readValueFromElement_() // also used during change events
-    linkHintNumbersOption_.element_.style.display = enableFilterLinkHints ? "" : "none"
-    linkHintCharactersOption_.element_.style.display = enableFilterLinkHints ? "none" : ""
-    Option_.all_.waitForEnter && BooleanOption_.ToggleDisabled_(Option_.all_.waitForEnter.element_, !enableFilterLinkHints)
-    void linkHintCharactersOption_.onSave_()
-    void linkHintNumbersOption_.onSave_()
-  })
-}
-delayBinding_(filterLinkHintsOption_.element_, "change", filterLinkHintsOption_.onSave_, true)
+Option_.all_.linkHintCharacters.onSave_ = function (): void {
+  this.showError_(this.previous_.length < GlobalConsts.MinHintCharSetSize ? "Too few characters for LinkHints" : "")
 }
 
 const keyLayout = Option_.all_.keyLayout
-const [elAlwaysIgnore, elIgnoreIfAlt, elIgnoreIfNotASCII, elIgnoreCaps, elMapModifier, elInPrivResistFp] =
-    $$<HTMLInputElement>("input", keyLayout.element_) as Array<HTMLInputElement | undefined>
-keyLayout.readValueFromElement_ = (): number => {
-  const old = keyLayout.previous_
-  let flags: kKeyLayout = 0
-  if (elAlwaysIgnore!.checked) {
-    flags = kKeyLayout.alwaysIgnore
-  } else if (elIgnoreIfAlt || elIgnoreIfNotASCII || elIgnoreCaps) {
-    flags |= elIgnoreIfAlt && elIgnoreIfAlt.checked ? kKeyLayout.ignoreIfAlt : 0
-    flags |= elIgnoreIfNotASCII ? (elIgnoreIfNotASCII.checked ? kKeyLayout.ignoreIfNotASCII
-        : elIgnoreIfNotASCII.indeterminate ? kKeyLayout.inCmdIgnoreIfNotASCII : 0) : 0
-    flags |= elIgnoreCaps ? (elIgnoreCaps.checked ? kKeyLayout.ignoreCaps
-        : elIgnoreCaps.indeterminate ? kKeyLayout.ignoreCapsOnMac : 0) : 0
-  } else {
-    const prevNonAlways = old & ~(kKeyLayout.alwaysIgnore | kKeyLayout.fromOld)
-    flags = prevNonAlways || (kKeyLayout.Default & ~kKeyLayout.fromOld)
-  }
-  if (elMapModifier) {
-    flags |= elMapModifier.checked ? kKeyLayout.mapRightModifiers
-        : elMapModifier.indeterminate ? kKeyLayout.mapLeftModifiers : 0
-  } else {
-    flags |= old & (kKeyLayout.mapRightModifiers | kKeyLayout.mapLeftModifiers)
-  }
-  if (elInPrivResistFp) {
-    flags |= elInPrivResistFp.checked ? kKeyLayout.inPrivResistFp_ff : 0
-  } else {
-    flags |= old & kKeyLayout.inPrivResistFp_ff
-  }
-  if (old & kKeyLayout.fromOld && (old & ~kKeyLayout.fromOld) === flags) { flags |= kKeyLayout.fromOld }
-  return flags
-}
-let _lastKeyLayoutValue: kKeyLayout
-let _iprf_visible = true
+const alwaysIgnore = $<HTMLInputElement>("#alwaysIgnore")
+keyLayout.readValueFromElement_ = (): number => alwaysIgnore.checked
+    ? keyLayout.previous_ | kKeyLayout.alwaysIgnore : keyLayout.previous_ & ~kKeyLayout.alwaysIgnore
 keyLayout.populateElement_ = (value: number): void => {
-  const always = !!(value & kKeyLayout.alwaysIgnore)
-  elAlwaysIgnore!.checked = always
-  if (elIgnoreIfAlt) { elIgnoreIfAlt.checked = always || !!(value & kKeyLayout.ignoreIfAlt) }
-  if (elIgnoreIfNotASCII) {
-    elIgnoreIfNotASCII.checked = always || !!(value & kKeyLayout.ignoreIfNotASCII)
-    elIgnoreIfNotASCII.indeterminate = !!(value & kKeyLayout.inCmdIgnoreIfNotASCII)
-  }
-  if (elIgnoreCaps) {
-    elIgnoreCaps.checked = always || !!(value & kKeyLayout.ignoreCaps)
-    elIgnoreCaps.indeterminate = !!(value & kKeyLayout.ignoreCapsOnMac)
-  }
-  if (elInPrivResistFp) { elInPrivResistFp.checked = !!(value & kKeyLayout.inPrivResistFp_ff) }
-  if (elMapModifier) {
-    elMapModifier.checked = !!(value & kKeyLayout.mapRightModifiers)
-    elMapModifier.indeterminate = !!(value & (kKeyLayout.mapLeftModifiers))
-  }
-  _lastKeyLayoutValue = value
-  onAlwaysIgnoreChange()
-  if (Option_.onFgCacheUpdated_) {
-    void post_(kPgReq.updatePayload, { key: "l", val: value }).then((val2): void => {
-      (VApi!.z! as Generalized<NonNullable<VApiTy["z"]>>).l = val2 != null ? val2 : value
-      Option_.onFgCacheUpdated_!()
-    })
-  }
-  if (!OnFirefox && _iprf_visible && elInPrivResistFp) {
-    (elInPrivResistFp as HTMLElement as EnsuredMountedHTMLElement
-        ).parentElement.parentElement.parentElement.style.display = "none"
-    _iprf_visible = false
-  }
-}
-const onAlwaysIgnoreChange = (ev?: EventToPrevent): void => {
-  const always = elAlwaysIgnore!.checked
-  elIgnoreIfAlt && BooleanOption_.ToggleDisabled_(elIgnoreIfAlt, always)
-  elIgnoreIfNotASCII && BooleanOption_.ToggleDisabled_(elIgnoreIfNotASCII, always)
-  elIgnoreCaps && BooleanOption_.ToggleDisabled_(elIgnoreCaps, always)
-  if (!ev) { /* empty */ }
-  else if (always) {
-    if (elIgnoreIfAlt) { elIgnoreIfAlt.checked = true }
-    if (elIgnoreIfNotASCII) { elIgnoreIfNotASCII.checked = true; elIgnoreIfNotASCII.indeterminate = false }
-    if (elIgnoreCaps) { elIgnoreCaps.checked = true; elIgnoreCaps.indeterminate = false }
-  } else {
-    const old = keyLayout.innerFetch_()
-    if (typeof old === "number" && !(_lastKeyLayoutValue & kKeyLayout.alwaysIgnore)) {
-      _lastKeyLayoutValue === old ? keyLayout.fetch_() : keyLayout.populateElement_(_lastKeyLayoutValue)
-      ev.stopImmediatePropagation()
-      nextTick_(keyLayout.onUpdated_)
-    }
-  }
-}
-
-delayBinding_(keyLayout.element_, "input", (event): void => {
-  const el = event.target as HTMLInputElement
-  if (el === elAlwaysIgnore) {
-    onAlwaysIgnoreChange(event)
-  } else {
-    const kMid = el === elIgnoreIfNotASCII ? kKeyLayout.inCmdIgnoreIfNotASCII
-        : el === elIgnoreCaps ? kKeyLayout.ignoreCapsOnMac : el === elMapModifier ? kKeyLayout.mapLeftModifiers : 0
-    const kTrue = el === elIgnoreIfNotASCII ? kKeyLayout.ignoreIfNotASCII : el === elIgnoreCaps ? kKeyLayout.ignoreCaps
-        : el === elMapModifier ? kKeyLayout.mapRightModifiers : kKeyLayout.ignoreIfAlt
-    if (kMid) {
-      const newVal = BooleanOption_.ToggleTripleStatuses(_lastKeyLayoutValue & kTrue ? 2
-          : _lastKeyLayoutValue & kMid ? 1 : 0, event)
-      _lastKeyLayoutValue = (_lastKeyLayoutValue & ~(kMid | kTrue)) | (newVal > 1 ? kTrue : newVal ? kMid : 0)
-    } else {
-      _lastKeyLayoutValue = (_lastKeyLayoutValue & ~kTrue) | (el.checked ? kTrue : 0)
-    }
-  }
-}, true)
-
-if (Option_.all_.vomnibarPage) {
-Option_.all_.vomnibarPage.onSave_ = function (): void {
-  const {element_: element2} = this, url: string = this.previous_
-    , isExtPage = url.startsWith(location.protocol) || url.startsWith("front/")
-  if (OnChrome && Build.MinCVer < BrowserVer.Min$tabs$$executeScript$hasFrameIdArg
-      && CurCVer_ < BrowserVer.Min$tabs$$executeScript$hasFrameIdArg) {
-    nextTick_((): void => {
-      element2.style.textDecoration = isExtPage ? "" : "line-through"
-    })
-    return this.showError_(url === bgSettings_.defaults_.vomnibarPage ? ""
-          : oTrans_("onlyExtVomnibar", [BrowserVer.Min$tabs$$executeScript$hasFrameIdArg])
-        , null)
-  }
-  if (isExtPage) { this.showError_("") }
-  // Note: the old code here thought on Firefox web pages couldn't be used, but it was just because of wrappedJSObject
-  else if (url.startsWith("file:")) {
-    this.showError_(oTrans_("fileVomnibar"), "highlight")
-  } else if ((<RegExpI> /^http:\/\/(?!localhost[:/])/i).test(url)) {
-    this.showError_(oTrans_("httpVomnibar"), "highlight")
-  } else {
-    this.showError_("")
-  }
-}
+  alwaysIgnore.checked = !!(value & kKeyLayout.alwaysIgnore)
 }
 
 Option_.all_.userDefinedCss.onSave_ = function () {
@@ -829,15 +639,6 @@ Option_.all_.userDefinedCss.onSave_ = function () {
     }
     this.element_.classList.remove("debugging")
   })
-}
-
-if (Option_.all_.autoReduceMotion) {
-Option_.all_.autoReduceMotion.onSave_ = function (): void {
-  nextTick_(() => {
-    const value = this.previous_
-    toggleReduceMotion_(value === 2 ? matchMedia("(prefers-reduced-motion: reduce)").matches : value > 0)
-  })
-}
 }
 
 const onBeforeUnload = (): string => {

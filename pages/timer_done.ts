@@ -5,7 +5,6 @@
   const params = new win.URLSearchParams(location.search)
   const name: string = params.get("name") || "Timer"
   const dur: string = params.get("dur") || ""
-  const durationSec = Math.max(1, parseInt(params.get("sec") || "60", 10) || 60)
   const noteId: string = params.get("note") || ""
 
   doc.title = "\u23f0 " + name + " \u2014 Timer Done!"
@@ -59,8 +58,6 @@
     try {
       chrome.runtime.sendMessage({
         vcTimerAction: action,
-        name,
-        durationSec,
         noteId
       }, (): void => {
         void chrome.runtime.lastError

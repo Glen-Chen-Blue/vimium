@@ -74,16 +74,6 @@ var VApi: VApiTy | undefined, VimiumInjector: VimiumInjectorTy | undefined | nul
     || !Build.NDEBUG && (window as any).define && (window as any).define.noConflict()
   }
   if (curPath === "blank") {
-    type Keys = keyof SettingsNS.BaseBackendSettings
-    const storage = browser_.storage.local as { get <K extends Keys> (k: K, cb: (r: { [k in K]: any }) => void): void }
-    storage.get("autoDarkMode", (res): void => {
-      const value = res && res.autoDarkMode as SettingsNS.BaseBackendSettings["autoDarkMode"] | boolean
-      if (value === false || value === 1) {
-        const el = document.head!.querySelector("meta[name=color-scheme]") as HTMLMetaElement | null
-        el && (el.content = value === 1 ? "dark" : "light")
-      }
-      return browser_.runtime.lastError
-    })
     if (browser_.i18n.getMessage("lang1")) {
       const s = browser_.i18n.getMessage("vblank")
       s && (document.title = s)

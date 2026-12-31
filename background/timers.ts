@@ -1,7 +1,8 @@
 import {
-  framesForTab_, curTabId_, OnChrome, Origin2_, runOnTee_, set_cPort
+  framesForTab_, curTabId_, Origin2_, set_cPort
 } from "./store"
 import { browser_, runtimeError_ } from "./browser"
+import { openTimerDonePopup } from "./timer_alerts"
 import { showHUD } from "./ports"
 
 const getActionApi = (): typeof browser_.browserAction | null =>
@@ -26,61 +27,18 @@ export interface ActiveTimer {
 interface StoredTimers {
   presets: TimerPreset[]
   active: ActiveTimer[]
+  finished: ActiveTimer[]
 }
 
-const MEDIA_SPEED_KEY = "vc_mediaSpeed"
 const TIMERS_KEY = "vc_timers"
 const ALARM_PREFIX = "vc_timer:"
 const BADGE_ALARM = "vc_timer_badge"
 const NOTE_PREFIX = "vc_timer_done:"
 
-let mediaSpeed_ = 1
-let mediaSpeedLoaded_ = false
-
-const getLocalStorage = (): chrome.storage.StorageArea | null =>
-  browser_.storage && browser_.storage.local || null
-
-export const getMediaSpeed_ = (): number => mediaSpeed_
-
-export const broadcastMediaSpeed_ = (speed: number): void => {
-  framesForTab_.forEach((frames): void => {
-    for (const port of frames.ports_) {
-      try {
-        port.postMessage({ N: kBgReq.mediaSpeed, s: speed })
-      } catch { /* ignore disconnected port */ }
-    }
-  })
-}
-
-export const initMediaSpeed_ = (): void => {
-  if (mediaSpeedLoaded_) { return }
-  mediaSpeedLoaded_ = true
-  const local = getLocalStorage()
-  if (!local) { return }
-  local.get(MEDIA_SPEED_KEY, (items): void => {
-    if (runtimeError_() || !items) { return }
-    const saved = items[MEDIA_SPEED_KEY]
-    if (typeof saved === "number" && saved >= 0.0625 && saved <= 16) {
-      mediaSpeed_ = saved
-      if (saved !== 1) {
-        broadcastMediaSpeed_(saved)
-      }
-    }
-  })
-}
-
-export const setMediaSpeed_ = (next: number): number => {
-  const clamped = Math.round(Math.min(16, Math.max(0.0625, next)) * 100) / 100
-  mediaSpeed_ = clamped
-  const local = getLocalStorage()
-  local && local.set({ [MEDIA_SPEED_KEY]: clamped }, runtimeError_)
-  broadcastMediaSpeed_(clamped)
-  return clamped
-}
-
 // --- Countdown Timers ---
 
-const finishedTimersForRestart_ = new Map<string, { name: string; durationSec: number }>()
+let badgeRunning_: boolean | undefined
+let badgeText_: string | undefined
 
 export const formatDuration_ = (sec: number): string => {
   const total = Math.max(1, Math.round(sec))
@@ -157,22 +115,23 @@ const readStoredTimers = (): Promise<StoredTimers> => {
   }
   if (!timersLoadPromise_) {
     timersLoadPromise_ = new Promise((resolve): void => {
-      const local = getLocalStorage()
+      const local = browser_.storage.local
       if (!local) {
-        timersCache_ = { presets: [], active: [] }
+        timersCache_ = { presets: [], active: [], finished: [] }
         resolve(timersCache_)
         return
       }
       local.get(TIMERS_KEY, (items): void => {
         if (runtimeError_() || !items || !items[TIMERS_KEY]) {
-          timersCache_ = { presets: [], active: [] }
+          timersCache_ = { presets: [], active: [], finished: [] }
           resolve(timersCache_)
           return
         }
         const raw = items[TIMERS_KEY] as Partial<StoredTimers>
         timersCache_ = {
           presets: Array.isArray(raw.presets) ? raw.presets : [],
-          active: Array.isArray(raw.active) ? raw.active : []
+          active: Array.isArray(raw.active) ? raw.active : [],
+          finished: Array.isArray(raw.finished) ? raw.finished : []
         }
         resolve(timersCache_)
       })
@@ -185,10 +144,11 @@ const writeStoredTimers = (data: StoredTimers): Promise<void> => {
   timersCache_ = data
   const snapshot: StoredTimers = {
     presets: data.presets.slice(),
-    active: data.active.slice()
+    active: data.active.map(t => ({ ...t })),
+    finished: data.finished.slice()
   }
   timersWriteChain_ = timersWriteChain_.then((): Promise<void> => new Promise((resolve): void => {
-    const local = getLocalStorage()
+    const local = browser_.storage.local
     if (!local) { resolve(); return }
     local.set({ [TIMERS_KEY]: snapshot }, (): void => {
       runtimeError_()
@@ -202,21 +162,24 @@ export const updateTimerBadge_ = (active?: ActiveTimer[]): void => {
   const apply = (list: ActiveTimer[]): void => {
     const action = getActionApi()
     const now = Date.now()
-    const running = list.filter(t => !t.paused && t.endTime > now).sort((a, b) => a.endTime - b.endTime)
-    if (running.length > 0) {
-      const remSec = Math.max(1, Math.ceil((running[0].endTime - now) / 1000))
-      const mins = Math.ceil(remSec / 60)
-      const text = remSec < 60 ? "<1m" : mins >= 60 ? Math.floor(mins / 60) + "h" : mins + "m"
+    let end = Infinity, paused = false
+    for (const timer of list) {
+      if (timer.paused) { paused = true }
+      else if (timer.endTime > now) { end = Math.min(end, timer.endTime) }
+    }
+    const running = end < Infinity
+    const remSec = Math.ceil((end - now) / 1000), mins = Math.ceil(remSec / 60)
+    const text = !running ? paused ? "||" : "" : remSec < 60 ? "<1m"
+        : mins >= 60 ? Math.floor(mins / 60) + "h" : mins + "m"
+    if (text !== badgeText_) {
+      badgeText_ = text
       action && action.setBadgeText({ text })
-      action && action.setBadgeBackgroundColor({ color: "#1a73e8" })
-      browser_.alarms && browser_.alarms.create(BADGE_ALARM, { periodInMinutes: 1 })
-    } else if (list.some(t => t.paused)) {
-      action && action.setBadgeText({ text: "||" })
-      action && action.setBadgeBackgroundColor({ color: "#5f6368" })
-      browser_.alarms && browser_.alarms.clear(BADGE_ALARM)
-    } else {
-      action && action.setBadgeText({ text: "" })
-      browser_.alarms && browser_.alarms.clear(BADGE_ALARM)
+      action && text && action.setBadgeBackgroundColor({ color: running ? "#1a73e8" : "#5f6368" })
+    }
+    if (browser_.alarms && badgeRunning_ !== running) {
+      badgeRunning_ = running
+      if (running) { browser_.alarms.create(BADGE_ALARM, { periodInMinutes: 1 }) }
+      else { browser_.alarms.clear(BADGE_ALARM) }
     }
   }
   if (active) {
@@ -229,13 +192,8 @@ export const updateTimerBadge_ = (active?: ActiveTimer[]): void => {
 export const getTimersState_ = async (): Promise<StoredTimers> => {
   const data = await readStoredTimers()
   const now = Date.now()
-  // Clean up any stale running timers that already expired > 5s ago without firing
-  const filtered = data.active.filter(t => t.paused || t.endTime > now - 5000)
-  if (filtered.length !== data.active.length) {
-    data.active = filtered
-    await writeStoredTimers(data)
-    updateTimerBadge_(data.active)
-  }
+  const expired = data.active.filter(t => !t.paused && t.endTime <= now)
+  for (const t of expired) { await onTimerFinished(t.id) }
   return data
 }
 
@@ -273,6 +231,7 @@ export const toggleActiveTimer_ = async (id: string): Promise<boolean> => {
   const data = await readStoredTimers()
   const timer = data.active.find(t => t.id === id)
   if (!timer) { return false }
+  if (!timer.paused && timer.endTime <= Date.now()) { await onTimerFinished(id); return false }
   const now = Date.now()
   if (timer.paused) {
     const rem = Math.max(1, timer.remainingSec)
@@ -317,107 +276,34 @@ export const deleteTimerPreset_ = (id: string): Promise<boolean> => {
   return timersCache_ ? apply(timersCache_) : readStoredTimers().then(apply)
 }
 
-export const clearTimerNotification_ = (noteId: string): void => {
-  finishedTimersForRestart_.delete(noteId)
+// All alert surfaces consume the same persisted record, at most once, even after worker suspension.
+export const consumeTimerAlert_ = async (noteId: string, restart: boolean): Promise<void> => {
+  if (!noteId.startsWith(NOTE_PREFIX)) { return }
+  const data = await readStoredTimers()
+  const index = data.finished.findIndex(t => NOTE_PREFIX + t.id === noteId)
+  if (index < 0) { return }
+  const timer = data.finished.splice(index, 1)[0]
   browser_.notifications && browser_.notifications.clear(noteId)
-}
-
-const showInPageTimerDone = (timer: ActiveTimer, durText: string, noteId: string): boolean => {
-  const ref = framesForTab_.get(curTabId_)
-  const target = ref && (ref.top_ || ref.cur_)
-  if (!target) { return false }
-  try {
-    target.postMessage({
-      N: kBgReq.timerDone,
-      n: timer.name,
-      d: durText,
-      s: timer.durationSec,
-      i: noteId
-    })
-    return true
-  } catch {
-    return false
-  }
-}
-
-const openTimerDonePopup = (timer: ActiveTimer, noteId: string): void => {
-  const durText = formatDuration_(timer.durationSec)
-  const url = Origin2_ + "pages/timer_done.html?name=" + encodeURIComponent(timer.name)
-      + "&dur=" + encodeURIComponent(durText)
-      + "&sec=" + encodeURIComponent(String(timer.durationSec))
-      + "&note=" + encodeURIComponent(noteId)
-  const wndApi = browser_.windows
-  if (!wndApi || !wndApi.create) {
-    showInPageTimerDone(timer, durText, noteId)
-    if (OnChrome && runOnTee_) { void runOnTee_(kTeeTask.Beep, 0, null) }
-    return
-  }
-  const width = 420, height = 270
-  const openAt = (left?: number, top?: number): void => {
-    const createData = {
-      url,
-      type: "popup",
-      state: "normal",
-      focused: true,
-      width,
-      height
-    } as chrome.windows.CreateData
-    if (typeof left === "number" && typeof top === "number") {
-      createData.left = Math.max(0, Math.round(left))
-      createData.top = Math.max(0, Math.round(top))
-    }
-    wndApi.create(createData, (wnd): void => {
-      const err = runtimeError_()
-      if (err || !wnd) {
-        showInPageTimerDone(timer, durText, noteId)
-        if (OnChrome && runOnTee_) { void runOnTee_(kTeeTask.Beep, 0, null) }
-        return
-      }
-      if (wndApi.update && (wnd.state !== "normal" || (wnd.width && wnd.width > width + 60))) {
-        const upd: chrome.windows.UpdateInfo = { state: "normal", width, height }
-        if (typeof left === "number" && typeof top === "number") {
-          upd.left = Math.max(0, Math.round(left))
-          upd.top = Math.max(0, Math.round(top))
-        }
-        wndApi.update(wnd.id, upd, runtimeError_)
-      }
-    })
-  }
-  if (wndApi.getLastFocused) {
-    wndApi.getLastFocused((curWnd): void => {
-      runtimeError_()
-      // On macOS Full Screen, chrome.windows.create forces new popups to fullscreen;
-      // show a small centered in-page modal + offscreen chime instead.
-      if (curWnd && curWnd.state === "fullscreen") {
-        showInPageTimerDone(timer, durText, noteId)
-        if (OnChrome && runOnTee_) { void runOnTee_(kTeeTask.Beep, 0, null) }
-        return
-      }
-      if (curWnd && typeof curWnd.left === "number" && typeof curWnd.top === "number"
-          && typeof curWnd.width === "number" && typeof curWnd.height === "number") {
-        openAt(curWnd.left + (curWnd.width - width) / 2, curWnd.top + (curWnd.height - height) / 2)
-      } else {
-        openAt()
-      }
-    })
-  } else {
-    openAt()
-  }
+  if (restart) { await startTimer_(timer.name, timer.durationSec) }
+  else { await writeStoredTimers(data) }
 }
 
 const onTimerFinished = async (timerId: string): Promise<void> => {
   const data = await readStoredTimers()
   const idx = data.active.findIndex(t => t.id === timerId)
   if (idx < 0) { return }
-  const timer = data.active.splice(idx, 1)[0]
+  const timer = data.active[idx]
+  if (timer.paused || timer.endTime > Date.now()) { return }
+  data.active.splice(idx, 1)
+  data.finished = data.finished.filter(t => t.endTime > Date.now() - 7 * 86400000)
+  data.finished.push(timer)
   await writeStoredTimers(data)
   updateTimerBadge_(data.active)
 
   const noteId = NOTE_PREFIX + timer.id
-  finishedTimersForRestart_.set(noteId, { name: timer.name, durationSec: timer.durationSec })
 
   // 1. Focused popup window with pulsing alarm UI + 3-round chime + Restart/Dismiss buttons
-  openTimerDonePopup(timer, noteId)
+  openTimerDonePopup(timer, noteId, formatDuration_(timer.durationSec))
 
   // 2. System notification with Restart button
   const browserNotifications = browser_.notifications
@@ -447,7 +333,6 @@ let timersInited_ = false
 export const initTimers_ = (): void => {
   if (timersInited_) { return }
   timersInited_ = true
-  initMediaSpeed_()
   if (browser_.alarms) {
     browser_.alarms.onAlarm.addListener((alarm): void => {
       if (alarm.name === BADGE_ALARM) {
@@ -459,54 +344,34 @@ export const initTimers_ = (): void => {
   }
   const browserNotifications = browser_.notifications
   if (browserNotifications) {
-    browserNotifications.onButtonClicked && browserNotifications.onButtonClicked.addListener((noteId, btnIdx): void => {
-      if (!noteId.startsWith(NOTE_PREFIX)) { return }
-      const info = finishedTimersForRestart_.get(noteId)
-      finishedTimersForRestart_.delete(noteId)
-      browserNotifications.clear(noteId)
-      if (btnIdx === 0 && info) {
-        const ref = framesForTab_.get(curTabId_)
-        ref && ref.cur_ && set_cPort(ref.cur_)
-        void startTimer_(info.name, info.durationSec)
-      }
+    browserNotifications.onButtonClicked.addListener((id, button): void => {
+      void consumeTimerAlert_(id, button === 0)
     })
-    browserNotifications.onClicked && browserNotifications.onClicked.addListener((noteId): void => {
-      if (!noteId.startsWith(NOTE_PREFIX)) { return }
-      finishedTimersForRestart_.delete(noteId)
-      browserNotifications.clear(noteId)
+    // Closing only the system notification must leave the popup's Restart usable.
+    browserNotifications.onClicked.addListener((id): void => {
+      if (id.startsWith(NOTE_PREFIX)) { browserNotifications.clear(id) }
     })
   }
-  const rtOnMsg = browser_.runtime && (browser_.runtime as unknown as {
-    onMessage?: { addListener (cb: (msg: unknown, sender: unknown, sendResponse: (r?: unknown) => void) => void): void }
-  }).onMessage
-  if (rtOnMsg) {
-    rtOnMsg.addListener((msg, _sender, sendResponse): void => {
-      const m = msg as { vcTimerAction?: string; name?: string; durationSec?: number; noteId?: string } | null
-      if (!m || !m.vcTimerAction) { return }
-      if (m.noteId) {
-        finishedTimersForRestart_.delete(m.noteId)
-        browser_.notifications && browser_.notifications.clear(m.noteId)
-      }
-      if (m.vcTimerAction === "restart" && m.name && typeof m.durationSec === "number" && m.durationSec > 0) {
-        const ref = framesForTab_.get(curTabId_)
-        ref && ref.cur_ && set_cPort(ref.cur_)
-        void startTimer_(m.name, m.durationSec)
-      }
-      sendResponse({ ok: true })
-    })
-  }
-  // Restore badge & alarms on worker wake-up
-  void readStoredTimers().then((data): void => {
-    const now = Date.now()
-    for (const t of data.active) {
-      if (!t.paused) {
-        if (t.endTime <= now) {
-          void onTimerFinished(t.id)
-        } else {
-          browser_.alarms && browser_.alarms.create(ALARM_PREFIX + t.id, { when: t.endTime })
+  browser_.runtime.onMessage.addListener((msg, _sender, respond) => {
+    const m = msg as { vcTimerAction?: string; noteId?: string } | null
+    if (!m || !m.noteId || (m.vcTimerAction !== "restart" && m.vcTimerAction !== "dismiss")) { return false }
+    void consumeTimerAlert_(m.noteId, m.vcTimerAction === "restart").then(() => respond({ ok: true }))
+    return true
+  })
+}
+
+export const restoreTimers_ = (): void => {
+  if (!browser_.alarms) { return }
+  browser_.alarms.getAll((alarms): void => {
+    const scheduled = new Set!((alarms || []).map(a => a.name))
+    void getTimersState_().then((data): void => {
+      if (badgeRunning_ == null) { badgeRunning_ = scheduled.has(BADGE_ALARM) }
+      for (const t of data.active) {
+        if (!t.paused && !scheduled.has(ALARM_PREFIX + t.id)) {
+          browser_.alarms.create(ALARM_PREFIX + t.id, { when: t.endTime })
         }
       }
-    }
-    updateTimerBadge_(data.active)
+      updateTimerBadge_(data.active)
+    })
   })
 }
