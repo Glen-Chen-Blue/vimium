@@ -34,7 +34,7 @@
 	width: 920px;
 }
 #HelpBanner {
-	height: 26px;
+	min-height: 26px;
 	padding: 3px;
 }
 #HelpTitle {
@@ -181,15 +181,28 @@
 	margin-bottom: 10px;
 	position: relative;
 }
-#HelpTip, #HAdv {
-	position: absolute;
-	top: -34px;
+#HelpFooter, #HelpControls {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 8px;
 }
+#HelpControls { font: 14px/1.5 Arial, sans-serif; margin: 8px 0; }
+#HelpDetails, .CommandList .QuickOnly { display: none; }
+.HelpDA .QuickGuide #HelpDetails {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+	gap: 12px 20px;
+	font: 14px/1.5 Arial, sans-serif;
+	overflow-wrap: anywhere;
+}
+#HelpDetails div { white-space: pre-line; }
+#HelpDetails strong { display: block; }
 #HelpVersion {
 	float: right;
 }
 #HAdv {
-	right: 0;
+	margin-left: auto;
 	text-decoration: none;
 }
 #HAdv:hover {
@@ -210,9 +223,11 @@
 		right: 4px;
 		width: auto;
 	}
-	#HelpContent {
-		padding-right: 12px;
-	}
+	#HelpContent, .HelpTables { width: 100%; }
+}
+@media (max-width: 740px) {
+	.HTablesTop { display: block; }
+	#HelpLinks { display: block; float: none; top: 0; }
 }
 .D>#HDlg {
 	background: #000;
@@ -297,7 +312,7 @@
 }
 </style>
 
-<div id="HelpContent">
+<div id="HelpContent" class="{{view}}">
 	<div id="HelpBanner">
 		<span id="HelpTitle"><span class="Vim">Vim</span>ium <span class="VimC"
 				>C</span> Custom<span class="title2">{{title2}}</span></span>
@@ -311,21 +326,34 @@
 			</svg></button>
 		</span>
 	</div>
+	<div id="HelpControls">
+		<span class="QuickOnly">$quickTip</span>
+		<button class="VimL" id="HAdv" aria-expanded="false"
+				><span data-s="$Show" data-h="$Hide">$Show</span><span>$advCmd</span></button>
+	</div>
+	<div id="HelpDetails">
+		<div><strong>$groupsTitle</strong>$groupGuide</div>
+		<div><strong>$timersTitle</strong>$timerGuide</div>
+		<div><strong>$tabsTitle</strong>$tabGuide</div>
+		<div><strong>$useVomnibar</strong>$omniGuide</div>
+		<div><strong>$modesTitle</strong>$visualGuide</div>
+		<div><strong>$scopeTitle</strong>$scopeGuide</div>
+	</div>
 	<div class="HDivider"></div>
 	<table class="HelpTables"><tbody><tr>
 	<td class="HTablesTop"><table class="HelpTable">
 		<tbody class="HColumn">
 			<tr><td class="HelpTd"></td><td class="HelpTd HelpSectionTitle">$pageNav</td></tr>
-{{pageNavigation}}{{lbPad}}
-		</tbody>
-	</table></td><td class="HTablesTop"><table class="HelpTable">
-		<tbody class="HColumn">
+{{pageNavigation}}
 			<tr><td class="HelpTd"></td><td class="HelpTd HelpSectionTitle">$useVomnibar</td></tr>
 {{vomnibarCommands}}
 			<tr><td class="HelpTd"></td><td class="HelpTd HelpSectionTitle">$useFind</td></tr>
 {{findCommands}}
 			<tr><td class="HelpTd"></td><td class="HelpTd HelpSectionTitle">$historyNav</td></tr>
 {{historyNavigation}}
+		</tbody>
+	</table></td><td class="HTablesTop"><table class="HelpTable">
+		<tbody class="HColumn">
 			<tr><td class="HelpTd"></td><td class="HelpTd HelpSectionTitle">$changeTabs</td></tr>
 {{tabManipulation}}
 			<tr><td class="HelpTd"></td><td class="HelpTd HelpSectionTitle">$misc</td></tr>
@@ -339,8 +367,6 @@
 
 	<div id="HelpFooter">
 		<div id="HelpTip">{{tip}}</div>
-		<button class="VimL" id="HAdv"
-				><span data-s="$Show" data-h="$Hide">$Show</span><span>$advCmd</span></button>
 
 			<div id="HelpVersion">$VerIs<a
 					class="VimL" target="_blank" rel="noopener noreferrer" href="{{release}}"

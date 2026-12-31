@@ -46,7 +46,6 @@ interface BaseHintWorker extends HintsNS.BaseHintWorker {
   /** getPreciseChildRect */ g: typeof getPreciseChildRect
   /** has just started: neg means a fresh command; pos means a reinited one */ h: number
   /** delayToExecute */ j: typeof delayToExecute
-  /** highlightHint */ l: typeof highlightHint
   /** collectFrameHints */ o: typeof collectFrameHints
   /** manager */ p: HintManager | null
   /** render */ r (hints: readonly HintItem[], arr: ViewBox, raw_apis: VApiTy): void
@@ -91,7 +90,7 @@ import {
 } from "../lib/utils"
 import {
   querySelector_unsafe_, isHTML_, scrollingEl_, docEl_unsafe_, IsAInB_, GetParent_unsafe_, hasInCSSFilter_,derefInDoc_,
-  getComputedStyle_, isStyleVisible_, htmlTag_, fullscreenEl_unsafe_, removeEl_s, PGH, toggleClass_s, withoutToplevel_,
+  getComputedStyle_, isStyleVisible_, htmlTag_, fullscreenEl_unsafe_, removeEl_s, PGH, withoutToplevel_,
   getSelectionFocusEdge_, SafeEl_not_ff_, compareDocumentPosition, deepActiveEl_unsafe_, frameElement_, getSelection_,
   MayWoTopLevel,
 } from "../lib/dom_utils"
@@ -104,7 +103,7 @@ import {
   BSP, ENTER, SPC, isRepeated_,
 } from "../lib/keyboard_utils"
 import {
-  style_ui, addElementList, ensureBorder, adjustUI, flash_, getParentVApi, getWndVApi_ff, checkHidden, removeDialog_,
+  style_ui, addElementList, ensureBorder, adjustUI, getParentVApi, getWndVApi_ff, checkHidden, removeDialog_,
   getSelected, getSelectionBoundingBox_, usePopover_, set_usePopover_
 } from "./dom_ui"
 import { scrollTick, beginScroll, currentScrolling } from "./scroller"
@@ -118,7 +117,7 @@ import {
 } from "./local_links"
 import {
   matchHintsByKey, zIndexes_, rotate1, initFilterEngine, initAlphabetEngine, renderMarkers, generateHintText,
-  getMatchingHints, activeHint_, hintFilterReset, set_maxPrefixLen_, set_zIndexes_, adjustMarkers_old_cr_edge,
+  getMatchingHints, hintFilterReset, set_maxPrefixLen_, set_zIndexes_, adjustMarkers_old_cr_edge,
   createHint
 } from "./hint_filters"
 import { executeHintInOfficer, removeFlash, set_removeFlash } from "./link_actions"
@@ -127,7 +126,6 @@ import { HookAction, hookOnWnd, contentCommands_, runFallbackKey } from "./port"
 import { isInteractiveInPage } from "./pagination"
 
 let box_: HTMLDivElement | HTMLDialogElement | null = null
-let wantDialogMode_: boolean | null | undefined
 let hints_: readonly HintItem[] | null = null
 let frameArray: FrameHintsInfo[] = []
 let mode_ = HintMode.empty
@@ -142,7 +140,7 @@ let chars_ = ""
 let useFilter_: boolean
 let keyStatus_: KeyStatus
   /** must be called from a manager, required by {@link #delayToExecute_ } */
-let onTailEnter: ((this: unknown, event: HandlerNS.Event, key: string, keybody: kChar) => void) | null | undefined
+let onTailEnter: ((this: unknown, event: HandlerNS.Event, keybody: kChar) => void) | null | undefined
 let onWaitingKey: HandlerNS.VoidHandler<HandlerResult> | null | undefined
 let isActive: BOOL = 0
 let options_: ContentOptions = null as never
@@ -155,7 +153,7 @@ let isHC_: boolean | null | undefined
 let doesAllowModifierEvents_ff: BOOL = 0
 
 export {
-  isActive as isHintsActive, box_ as hint_box, wantDialogMode_,
+  isActive as isHintsActive, box_ as hint_box,
   hints_ as allHints, keyStatus_ as hintKeyStatus, useFilter_, chars_ as hintChars,
   mode_ as hintMode_, mode1_, options_ as hintOptions, count_ as hintCount_,
   forHover_, isClickListened_, tooHigh_, kSafeAllSelector, addChildFrame_,
@@ -206,8 +204,7 @@ export const activate = (options: ContentOptions, count: number, force?: 2 | Tim
     coreHints.d = MayWoTopLevel && withoutToplevel_() ? 0
         : usePopover_ > 7 || (!OnChrome || Build.MinCVer < BrowserVer.MinEnsuredDialogToggleEvent
             && chromeVer_ < BrowserVer.MinEnsuredDialogToggleEvent) && querySelector_unsafe_("dialog[open]") ? 3
-        : <BOOL> +!!(wantDialogMode_ != null ? wantDialogMode_
-            : isTY(wantTop) ? findOptByHost(wantTop, 0) : wantTop != null ? wantTop : hasInCSSFilter_())
+        : <BOOL> +!!(isTY(wantTop) ? findOptByHost(wantTop, 0) : wantTop != null ? wantTop : hasInCSSFilter_())
     let allHints: readonly HintItem[], child: ChildFrame | undefined, insertPos = 0
       , frameInfo: FrameHintsInfo, total: number
       const childFrames: ChildFrame[] = [],
@@ -400,33 +397,10 @@ const onKeydown = (event: HandlerNS.Event): HandlerResult => {
       clear();
     } else if (i === kKeyCode.esc || event.v) {
       ret = HandlerResult.Suppress
-    } else if (onTailEnter && keybody !== kChar.f12) {
-      onTailEnter(event, key, keybody);
-    } else if (keybody > kChar.maxNotF_num && keybody < kChar.minNotF_num && key !== kChar.f1) { // exclude plain <f1>
-      i = 0
-      if (keybody > kChar.f1 && keybody !== kChar.f2) { ret = HandlerResult.Nothing }
-      else if (keybody < kChar.f2) { // <*-f1> or <*-f0***>
-        if (key < "b" && useFilter_) { // <a-*-f1>
-          locateHint(activeHint_!).l(activeHint_!);
-        } else if (key > "s") { // <s-f1> or <s-f0[_a-z0-9]+>
-          frameArray.forEach((/*#__NOINLINE__*/ toggleClassForKey).bind(0, keybody))
-        }
-      } // the below mens <*-f2>
-      else if (i = 1, key > "a-s" && key.includes("-s")) { // <a-s-f2>, <c-s-f2> or <m-s-f2>
-        fgCache.e = !fgCache.e;
-      } else if (key < "b") { // <a-f2>, <a-c-f2>, <a-m-f2> or <a-c-*-f2>
-        MayWoTopLevel && withoutToplevel_() ? i = 0 : wantDialogMode_ = !coreHints.d
-      } else if (key < "d" || key[0] === "m") { // <c-f2> or <m-f2>
-        options_.useFilter = fgCache.f = !useFilter_;
-      } else if (key !== keybody) { // <s-f2>
-        isClickListened_ = !isClickListened_;
-      } else if (OnFirefox && isClickListened_ || !vApi.e) {
-        i = 0
-      } else { // plain <f2>
-        isClickListened_ = true;
-      }
-      resetMode(i as BOOL | undefined)
-      i && timeout_(reinit, 0)
+    } else if (keybody > kChar.maxNotF_num && keybody < kChar.minNotF_num) {
+      ret = HandlerResult.Nothing
+    } else if (onTailEnter) {
+      onTailEnter(event, keybody)
     } else if (keybody === kChar.tab && !useFilter_ && !keyStatus_.k) {
       tooHigh_ = null;
       resetMode();
@@ -483,7 +457,6 @@ const toggleModesOnModifierKey = (event: HandlerNS.Event, i: kKeyCode, silent?: 
   }
 }
 
-const toggleClassForKey = (name: string, frame: FrameHintsInfo): void => { toggleClass_s(frame.s.$().b!, "HM-" + name) }
 
 const rotateHints = (reverse: boolean, list: FrameHintsInfo): void => {
   list.s.t(list.h, reverse, !keyStatus_.k && !keyStatus_.t)
@@ -621,11 +594,6 @@ const locateHint = (matchedHint: ExecutableHintItem): BaseHintWorker => {
   return frameArray[i].s
 }
 
-const highlightHint = (hint: HintItem): void => {
-  flash_(hint.m, null, 660, " Sel")
-  toggleClass_s(box_!, "HMM")
-}
-
 export const resetMode = (silent?: BOOL): void => {
     if (lastMode_ !== mode_ && mode_ < HintMode.min_disable_queue) {
       let d = keydownEvents_;
@@ -638,9 +606,9 @@ export const resetMode = (silent?: BOOL): void => {
     }
 }
 
-const delayToExecute = (officer: BaseHintWorker, hint: ExecutableHintItem, flashEl: SafeHTMLElement | null): void => {
+const delayToExecute = (officer: BaseHintWorker, hint: ExecutableHintItem): void => {
     const waitEnter = OnChrome && fgCache.w,
-    callback = (event?: HandlerNS.Event, key?: string, keybody?: kChar): void => {
+    callback = (event?: HandlerNS.Event, keybody?: kChar): void => {
       let closed: void | 1 | 2
       try {
         closed = officer.x(1);
@@ -650,8 +618,7 @@ const delayToExecute = (officer: BaseHintWorker, hint: ExecutableHintItem, flash
         isActive && clear()
       } else if (event) {
         tick = waitEnter && keybody === SPC ? tick + 1 : 0;
-        tick === 3 || keybody === ENTER ? callExecuteHint(hint, event)
-        : key === kChar.f1 && flashEl ? toggleClass_s(flashEl, "Sel") : 0;
+        if (tick === 3 || keybody === ENTER) { callExecuteHint(hint, event) }
       } else {
         callExecuteHint(hint);
       }
@@ -870,7 +837,7 @@ const coreHints: HintManager = {
   },
   d: 0, h: 0, y: [],
   x: checkLast, c: clear, o: collectFrameHints, j: delayToExecute, e: executeHintInOfficer, g: getPreciseChildRect,
-  l: highlightHint, r: render, t: rotate1,
+  r: render, t: rotate1,
   p: null,
   n: onKeydown, s: resetMode, i: reinit, v: resetHints, u: onFrameUnload, w: doesWantToReloadLinkHints
 }

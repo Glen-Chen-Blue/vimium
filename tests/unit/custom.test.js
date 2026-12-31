@@ -17,6 +17,69 @@ function load(name, dependencies, globals = {}) {
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
+function defaultBindings() {
+  const source = readFileSync('background/key_mappings.ts', 'utf8')
+  const file = ts.createSourceFile('keys.ts', source, ts.ScriptTarget.Latest, true)
+  const declarations = file.statements.filter(ts.isVariableStatement).flatMap(s => s.declarationList.declarations)
+  const init = name => declarations.find(d => d.name.getText() === name).initializer
+  const keys = runInNewContext(ts.transpile(init('defaultKeyMappings_').getText()), { AsC_: s => s }).split(' ')
+  assert.equal(keys.length % 2, 0)
+  const bindings = new Map()
+  const commands = new Set(ts.skipOuterExpressions(init('availableCommands_')).properties.map(p => p.name.text))
+  for (const p of init('visualKeys_').properties) { assert.doesNotMatch(p.name.text, /(?:^|-)f\d+$/i) }
+  for (let i = 0; i < keys.length; i += 2) {
+    const key = keys[i], command_ = keys[i + 1]
+    assert.ok(commands.has(command_), `${key}: unknown command ${command_}`)
+    for (const other of bindings.keys()) {
+      assert.ok(!key.startsWith(other) && !other.startsWith(key), `conflicting keys: ${key}, ${other}`)
+    }
+    bindings.set(key, { command_ })
+  }
+  return bindings
+}
+
+test('default bindings are unique, prefix-free and avoid retired and function keys', () => {
+  const bindings = defaultBindings()
+  for (const key of ['<c-e>', '<c-y>', 'gs', 'gn', '<a-n>', '<a-s-c>', '<a-v>', '<a-c>', '<a-t>', '<a-r>',
+    'zH', 'zL', '[[', ']]', '<a-f>', '<a-p>', '<a-m>']) { assert.ok(!bindings.has(key), key) }
+  for (const key of bindings.keys()) { assert.doesNotMatch(key, /[<-]f\d+>/i) }
+  for (const [key, cmd] of Object.entries({ q: 'LinkHints.activateWithQueue', gp: 'togglePinTab', gm: 'toggleMuteTab',
+    R: 'reloadSameDomainTabs', gt: 'Vomnibar.activateTimers', gT: 'Vomnibar.activateActiveTimers' })) {
+    assert.equal(bindings.get(key)?.command_, cmd)
+  }
+})
+
+test('both help dialogs render every default key once with localized descriptions', () => {
+  const bindings = defaultBindings()
+  const template = readFileSync('front/help_dialog.html', 'utf8')
+  const expected = [...bindings.keys()].map(k => k === '<c-g>' ? 'Ctrl+G' : k).sort()
+  for (const lang of ['en', 'zh_TW']) {
+    const dict = new Map(Object.entries(require(`../../i18n/${lang}/help_dialog.json`)))
+    dict.get = key => {
+      const value = Map.prototype.get.call(dict, key)
+      assert.ok(value, `${lang}: ${key}`)
+      return value
+    }
+    const help = load('help_dialog', {
+      helpDialogData_: [template, dict], keyToCommandMap_: bindings, safer_: obj => obj,
+      CONST_: { HomePage_: 'https://example.test/', VerName_: 'test' },
+      convertToUrl_: s => s, escapeText_: s => s.replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    }, { GlobalConsts: { ChromeHelp: 'chrome://extensions/shortcuts' }, kBgCmd: { runKey: 1 },
+      kShortcutAliases: { nextTab1: 'quickNext' } })
+    for (const { command_ } of bindings.values()) {
+      dict.get(help.normalizeCmdName_(command_))
+    }
+    const html = help.render_(false, false)
+    const keys = [...html.matchAll(/class="HelpKey">([^<]+)<\/span>/g)]
+        .map(m => m[1].replaceAll('&lt;', '<').replaceAll('&gt;', '>'))
+    assert.deepEqual(keys.sort(), expected, lang)
+    assert.doesNotMatch(html, /\bF\d+\b|undefined|\{\{\w+}}/)
+    for (const action of ['Ctrl+Enter', 'Shift+Enter', 'Shift+Delete', ':ungrouped', '1h30m']) {
+      assert.ok(html.includes(action), `${lang}: ${action}`)
+    }
+  }
+})
+
 function timers() {
   let now = 100000
   const storage = {}, alarms = new Map(), notifications = [], handlers = {}

@@ -590,6 +590,7 @@ set_contentCommands_([
     toggleAdvanced = (): void => {
       const el2 = advCmd.firstChild as HTMLElement
       el2.innerText = el2.dataset["sh"[+shouldShowAdvanced] as "s" | "h"]!
+      advCmd.setAttribute("aria-expanded", String(!!shouldShowAdvanced))
       toggleClass_s(box, "HelpDA")
     }
     set_hideHelp(closeBtn.onclick = (event?: EventToPrevent): void => {

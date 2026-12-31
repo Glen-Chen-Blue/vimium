@@ -82,7 +82,7 @@ export const render_ = (isOptionsPage: boolean, showNames: boolean | null | unde
     const result = BgUtils_.safer_<Dict<string>>({
       title2: title2 && (title2.includes(" ", 1) ? title2 : title2.trimLeft()),
       tip: showNames && i18n_.get("tipClickToCopy") || "",
-      lbPad: showNames ? '\n\t\t<tr><td class="HelpTd TdBottom">&#160;</td></tr>' : ""
+      view: showNames ? "CommandList" : "QuickGuide"
     });
     const div = html_[1].replace(<RegExpG & RegExpSearchable<1>> /\{\{(\w+)}}/g
         , (_, group: string) => result[group] ?? renderGroup(group, commandToKeys, hideUnbound, showNames!))
@@ -162,7 +162,9 @@ const formatBindings_ = (keys: [string, CommandsNS.Item][]): [string, number] =>
         break
       }
       const item = keys[i]
-      const key = BgUtils_.escapeText_(item[0])
+      const key = BgUtils_.escapeText_(item[0].replace(<RegExpG & RegExpSearchable<2>> /<((?:[acms]-)+)([^<>]+)>/g,
+          (_, mods, name) => mods.replace("a-", "Alt+").replace("c-", "Ctrl+").replace("m-", "Cmd+")
+              .replace("s-", "Shift+") + name[0].toUpperCase() + name.slice(1)))
       if (keyLen >= 0) {
         bindings += '</span> <span class="HelpKey">';
       }
@@ -180,7 +182,10 @@ const renderGroup = (group: string, commandToKeys: Map<string, [string, Commands
     if (hideUnbound && !showNames) {
       const compactList = compactGroups_[group as keyof typeof compactGroups_]
       if (compactList) {
-        for (const [descKey, cmds] of compactList) {
+        let heading: string | undefined
+        for (const entry of compactList) {
+          if (typeof entry === "string") { heading = i18n_.get(entry); continue }
+          const [descKey, cmds] = entry
           const allKeys: [string, CommandsNS.Item][] = []
           const boundCmds: NoAliasInCNames<kCName>[] = []
           for (const cmd of cmds) {
@@ -192,6 +197,10 @@ const renderGroup = (group: string, commandToKeys: Map<string, [string, Commands
             }
           }
           if (!allKeys.length) { continue }
+          if (heading) {
+            html += `<tr><td></td><td class="HelpSectionTitle">${heading}</td></tr>`
+            heading = undefined
+          }
           const [bindings, keyLen] = formatBindings_(allKeys)
           let rawDesc = boundCmds.length === cmds.length ? i18n_.get(descKey)
               : boundCmds.length === 1 ? i18n_.get(boundCmds[0] as NormalizedNames)
@@ -265,22 +274,20 @@ type HelpI18nKey = keyof typeof import("../i18n/zh_TW/help_dialog.json")
 type CompactEntry = readonly [descKey: HelpI18nKey, cmds: readonly NoAliasInCNames<kCName>[]]
 
 const compactGroups_: {
-    readonly [key in
-        "pageNavigation" | "vomnibarCommands" | "historyNavigation" | "findCommands" | "tabManipulation"
-        ]?: readonly CompactEntry[]
+    readonly [key in keyof typeof commandGroups_]?: readonly (HelpI18nKey | CompactEntry)[]
 } = {
   pageNavigation: [
-    ["c_links", ["LinkHints.activate", "LinkHints.activateOpenInNewTab", "LinkHints.activateWithQueue"]],
-    ["c_yankHints", ["LinkHints.activateCopyLinkUrl", "LinkHints.activateCopyImage", "LinkHints.activateSelect"]],
     ["c_scrollDir", ["scrollLeft", "scrollDown", "scrollUp", "scrollRight"]],
     ["c_scrollHalf", ["scrollPageUp", "scrollPageDown"]],
     ["c_scrollEnd", ["scrollToTop", "scrollToBottom"]],
-    ["c_reload", ["reload", "reloadSameDomainTabs"]],
-    ["c_speed", ["decreaseVideoSpeed", "increaseVideoSpeed", "resetVideoSpeed"]],
-    ["c_clip", ["copyCurrentUrl", "openCopiedUrlInCurrentTab", "openCopiedUrlInNewTab"]],
     ["c_urlUp", ["goUp", "goToRoot"]],
     ["c_frame", ["nextFrame", "mainFrame"]],
     ["focusInput", ["focusInput"]],
+    "linksTitle",
+    ["c_links", ["LinkHints.activate", "LinkHints.activateOpenInNewTab", "LinkHints.activateWithQueue"]],
+    ["c_yankHints", ["LinkHints.activateCopyLinkUrl", "LinkHints.activateCopyImage", "LinkHints.activateSelect"]],
+    ["c_clip", ["copyCurrentUrl", "openCopiedUrlInCurrentTab", "openCopiedUrlInNewTab"]],
+    "modesTitle",
     ["c_modes", ["enterInsertMode", "enterVisualMode", "enterVisualLineMode"]],
     ["c_marks", ["Marks.activateCreate", "Marks.activate"]]
   ],
@@ -288,9 +295,7 @@ const compactGroups_: {
     ["c_omniOpen", ["Vomnibar.activate", "Vomnibar.activateInNewTab"]],
     ["c_omniBk", ["Vomnibar.activateBookmarks", "Vomnibar.activateBookmarksInNewTab"]],
     ["c_omniUrl", ["Vomnibar.activateEditUrl", "Vomnibar.activateEditUrlInNewTab"]],
-    ["c_omniTabs", ["Vomnibar.activateTabs"]],
-    ["c_omniGroups", ["Vomnibar.activateTabGroups"]],
-    ["c_omniTimers", ["Vomnibar.activateTimers", "Vomnibar.activateActiveTimers"]]
+    ["c_omniTabs", ["Vomnibar.activateTabs"]]
   ],
   findCommands: [
     ["c_find", ["enterFindMode", "performFind", "performBackwardsFind"]]
@@ -306,8 +311,19 @@ const compactGroups_: {
     ["c_tabMove", ["moveTabLeft", "moveTabRight"]],
     ["c_tabToggle", ["togglePinTab", "toggleMuteTab"]],
     ["moveTabToNextWindow", ["moveTabToNextWindow"]],
+    ["closeDuplicateTabs", ["closeDuplicateTabs"]],
+    "groupsTitle",
+    ["c_omniGroups", ["Vomnibar.activateTabGroups"]],
     ["c_grpView", ["toggleTabGroupCollapse", "focusTabGroup"]],
-    ["c_grpAct", ["closeTabGroup", "moveTabGroupToNewWindow"]]
+    ["reloadTabGroup", ["reloadTabGroup"]],
+    ["moveTabGroupToNewWindow", ["moveTabGroupToNewWindow"]],
+    ["closeTabGroup", ["closeTabGroup"]],
+    "reloadTitle",
+    ["c_reload", ["reload", "reloadSameDomainTabs"]],
+    "speedTitle",
+    ["c_speed", ["decreaseVideoSpeed", "increaseVideoSpeed", "resetVideoSpeed"]],
+    "timersTitle",
+    ["c_omniTimers", ["Vomnibar.activateTimers", "Vomnibar.activateActiveTimers"]]
   ]
 }
 
@@ -339,12 +355,7 @@ const commandGroups_: {
     , "scrollFullPageDown"
     , "scrollFullPageUp"
     , "scrollSelect", 1, "$dir=down|up, position=\"\"|begin|end"
-    , "reload", "$hard"
     , "reloadTab"
-    , "reloadSameDomainTabs", "$hard, acrossWindows=true"
-    , "decreaseVideoSpeed", "$delta=-0.5, min=0.5, max=16"
-    , "increaseVideoSpeed", "$delta=0.5, min=0.5, max=16"
-    , "resetVideoSpeed"
     , "reloadGivenTab", 1, "$hard"
     , "zoom", "$in, out, reset"
     , "zoomIn", 1
@@ -401,9 +412,6 @@ const commandGroups_: {
     , "Vomnibar.activateHistory"
     , "Vomnibar.activateHistoryInNewTab"
     , "Vomnibar.activateTabs"
-    , "Vomnibar.activateTabGroups"
-    , "Vomnibar.activateTimers"
-    , "Vomnibar.activateActiveTimers"
     , "Vomnibar.activateEditUrl", 1
     , "Vomnibar.activateEditUrlInNewTab", 1
     , "LinkHints.activateOpenVomnibar", "$url, newtab, then:{}"
@@ -448,12 +456,20 @@ const commandGroups_: {
     , "closeOtherTabs", 1, "$filter=\"\"/url/url+hash/url+title"
     , "moveTabLeft", 1, "$group=true"
     , "moveTabRight", 1, "$group=true"
+    , "Vomnibar.activateTabGroups"
     , "toggleTabGroupCollapse"
     , "focusTabGroup"
     , "reloadTabGroup"
     , "closeDuplicateTabs"
     , "closeTabGroup"
     , "moveTabGroupToNewWindow"
+    , "reload", "$hard"
+    , "reloadSameDomainTabs", "$hard, acrossWindows=true"
+    , "decreaseVideoSpeed", "$delta=-0.5, min=0.5, max=16"
+    , "increaseVideoSpeed", "$delta=0.5, min=0.5, max=16"
+    , "resetVideoSpeed"
+    , "Vomnibar.activateTimers"
+    , "Vomnibar.activateActiveTimers"
     , "toggleContentSetting", 1, "$type=images"
     , "enableContentSettingTemp", 1
     , "clearContentSettings", 1

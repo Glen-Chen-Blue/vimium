@@ -22,7 +22,7 @@ import {
 import { currentScrolling, set_cachedScrollable, setNewScrolling } from "./scroller"
 import { post_, send_ } from "./port"
 import {
-  collpaseSelection, evalIfOK, flash_, getRect, getSelected, lastFlashEl, resetSelectionToDocStart, selectAllOfNode,
+  collpaseSelection, evalIfOK, flash_, getRect, getSelected, resetSelectionToDocStart, selectAllOfNode,
   selectNode_, ui_box, focusIframeContentWnd_
 } from "./dom_ui"
 import { consumeKey_mac, prevent_, suppressTail_, whenNextIsEsc_ } from "../lib/keyboard_utils"
@@ -615,7 +615,7 @@ const doPostAction = (): Rect | null => {
         suppressTail_(GlobalConsts.TimeOfSuppressingTailKeydownEvents)
       } else {
         removeFlash = rect && flash_(null, rect, -1)
-        masterOrA.j(coreHints, hint, rect && lastFlashEl)
+        masterOrA.j(coreHints, hint)
         return null
       }
     }

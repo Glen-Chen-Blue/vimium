@@ -474,7 +474,7 @@ export const matchHintsByKey = (keyStatus: KeyStatus
   if (isTab) {
     resetMode()
   }
-  else if (keybody === BSP || keybody === DEL || keybody === kChar.f1) {
+  else if (keybody === BSP || keybody === DEL) {
     if (!sequence && !textSeq) {
       return 0;
     }

@@ -223,10 +223,6 @@ const refreshKeyHandler = (): void => {
     if (insert_Lock_()) { return HandlerResult.Nothing; }
     event = getMappedKey(event as HandlerNS.Event, kModeId.Plain)
     if (isEscape_(event)) { hide(); return HandlerResult.Prevent }
-    if (event === kChar.f1 || event === kChar.f2) {
-      postToOmni(VomnibarNS.kCReq.focus)
-      return HandlerResult.Prevent;
-    }
     return HandlerResult.Nothing;
   }) as (event: HandlerNS.Event) => HandlerResult),
   isHintsActive && replaceOrSuppressMost_(kHandler.linkHints, coreHints.n))

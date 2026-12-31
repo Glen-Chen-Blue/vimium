@@ -627,7 +627,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     tab: AllowedActions.down, esc: AllowedActions.dismiss
     , pageup: AllowedActions.pageup, pagedown: AllowedActions.pagedown
     , up: AllowedActions.up, down: AllowedActions.down
-    , f1: AllowedActions.backspace, f2: AllowedActions.blur, alt2: AllowedActions.altAtOnce,
+    , alt2: AllowedActions.altAtOnce,
   } satisfies { [char in kChar]?: AllowedActions } as { readonly [char in kChar]?: AllowedActions },
   onKeydown_ (event: KeyboardEventToPrevent): void {
     const a = Vomnibar_, n = event.keyCode, focused = a.focused_,
@@ -641,7 +641,8 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
       else { a.keyResult_ = SimpleKeyResult.Suppress }
       return
     }
-    if (event.key === "F2" && !a.timer_ && a.selection_ >= 0) {
+    if (key === "c-enter" && a.mode_.o === "group") {
+      if (event.repeat || a.timer_ || a.selection_ < 0) { return }
       const item = a.completions_[a.selection_]
       if (item.e === "group" && typeof item.s === "number" && item.s >= 0) {
         a.renameGroup_ = item.s
@@ -650,8 +651,8 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
         a.input_.value = item.u
         a.input_.focus()
         a.input_.select()
-        return
       }
+      return
     }
     a.lastKey_ = (!(Build.OS & kBOS.MAC) || Build.OS !== kBOS.MAC as number && a.os_ || !event.metaKey) ? n : 0
     a.inOldShift_ = event.shiftKey && (n === kKeyCode.shiftKey && !event.repeat ? false
@@ -734,7 +735,6 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
       }
     }
     if (mainModifier === "a" || mainModifier === "m") {
-      if (char === kChar.f2) { return a.onAction_(focused ? AllowedActions.blurInput : AllowedActions.focus) }
       if (focused && char.length === 1 && "bdfw".includes(char)
           && !(Build.OS !== kBOS.MAC as number && (!(Build.OS & kBOS.MAC) || a.os_) && key === "a-d")) {
         return a.onWordAction_(char.charCodeAt(0) - (kCharCode.maxNotAlphabet | kCharCode.CASE_DELTA)

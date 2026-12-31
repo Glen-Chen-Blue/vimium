@@ -500,7 +500,7 @@ ge|gitee: https://search.gitee.com/?type=repository&q=$s \\
   blank=https://gitee.com/ Gitee 仓库
 js\\:|Js: javascript:\\ $S; JavaScript`,
     showActionIcon: true,
-    showAdvancedCommands: true,
+    showAdvancedCommands: false,
     showInIncognito: false,
     smoothScroll: true,
     titleIgnoreList: "",

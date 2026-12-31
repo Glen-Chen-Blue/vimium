@@ -46,11 +46,11 @@ import {
   getDirectionOfNormalSelection, selOffset_, modifySel, parentNode_unsafe_s, textOffset_, inputSelRange
 } from "../lib/dom_utils"
 import {
-  prepareCrop_, cropRectToVisible_, getVisibleClientRect_, set_scrollingTop, selRange_, cropRectS_, getViewBox_
+  prepareCrop_, getVisibleClientRect_, set_scrollingTop, selRange_, cropRectS_, getViewBox_
 } from "../lib/rect"
 import {
   getSelectionBoundingBox_, doesSelectRightInEditableLock,
-  checkDocSelectable, getSelected, resetSelectionToDocStart, flash_, collpaseSelection, getSelectionText
+  checkDocSelectable, getSelected, resetSelectionToDocStart, collpaseSelection, getSelectionText
 } from "./dom_ui"
 import { executeScroll, scrollIntoView_s, getPixelScaleToScroll } from "./scroller"
 import {
@@ -589,10 +589,6 @@ const ensureLine = (command1: number, s0: string): void => {
     suppressTail_(1500)
     return hudTip(kTip.loseSel, 2)
   }
-  if (command === VisualAction.HighlightRange) {
-    highlightRange(curSelection)
-    return
-  }
   mode === Mode.Caret && (command > VisualAction.MaxNotFind || command < VisualAction.MaxNotYank + 1)
       && collapseToFocus(0)
   if (command > VisualAction.MaxNotFind) {
@@ -812,14 +808,6 @@ const ensureLine = (command1: number, s0: string): void => {
 
   commandHandler(VisualAction.Noop, 1)
   diff ? hudTip(kTip.noUsableSel, 1) : hudHide(count ? void 0 : TimerType.noTimer)
-}
-
-export const highlightRange = (sel: Selection): void => {
-  const br = getSelectionBoundingBox_(sel)
-  if (br) { // width may be 0 in Caret mode
-    let cr = cropRectToVisible_(br.l - 4, br.t - 5, br.r + 3, br.b + 4)
-    cr && flash_(null, cr, 660, " Sel")
-  }
 }
 
 if (!(Build.NDEBUG || kYank.MIN > ReuseType.MAX)) { console.log("Assert error: kYank.MIN > ReuseType.MAX") }

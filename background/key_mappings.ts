@@ -619,9 +619,9 @@ const defaultKeyMappings_: string =
   " g0 "   +AsC_("firstTab")            +" g$ "     +AsC_("lastTab")         +" h "      +AsC_("scrollLeft")          +
   " H "    +AsC_("goBack")              +" i "      +AsC_("enterInsertMode") +" j "      +AsC_("scrollDown")          +
   " J "    +AsC_("previousTab")         +" K "      +AsC_("nextTab")         +" k "      +AsC_("scrollUp")            +
-  " l "    +AsC_("scrollRight")         +" L "      +AsC_("goForward")       +" <a-m> "  +AsC_("toggleMuteTab")       +
+  " l "    +AsC_("scrollRight")         +" L "      +AsC_("goForward")       +" gm "     +AsC_("toggleMuteTab")       +
   " N "    +AsC_("performBackwardsFind")+" n "      +AsC_("performFind")     +
-  " o "    +AsC_("Vomnibar.activate")   +" <a-p> "  +AsC_("togglePinTab")    +" r "      +AsC_("reload")              +
+  " o "    +AsC_("Vomnibar.activate")   +" gp "     +AsC_("togglePinTab")    +" r "      +AsC_("reload")              +
   " R "    +AsC_("reloadSameDomainTabs")+
   " t "    +AsC_("createTab")           +" u "      +AsC_("scrollPageUp")    +
   " V "    +AsC_("enterVisualLineMode") +" v "      +AsC_("enterVisualMode") +
@@ -636,13 +636,12 @@ const defaultKeyMappings_: string =
   " p "    +AsC_("openCopiedUrlInCurrentTab")              + " yf "    + AsC_("LinkHints.activateCopyLinkUrl")        +
   " B "    +AsC_("Vomnibar.activateBookmarksInNewTab")     + " F "     + AsC_("LinkHints.activateOpenInNewTab")       +
   " O "    +AsC_("Vomnibar.activateInNewTab")              + " P "     + AsC_("openCopiedUrlInNewTab")                +
-  " T "    +AsC_("Vomnibar.activateTabs")                  + " <a-f> " + AsC_("LinkHints.activateWithQueue")          +
+  " T "    +AsC_("Vomnibar.activateTabs")                  + " q "     + AsC_("LinkHints.activateWithQueue")          +
   " <c-g> "+AsC_("Vomnibar.activateTabGroups")             +
   " gC "   +AsC_("toggleTabGroupCollapse")                 + " gO "    + AsC_("focusTabGroup")                         +
   " gR "   +AsC_("reloadTabGroup")                      + " gD "    + AsC_("closeDuplicateTabs")                     +
   " gX "   +AsC_("closeTabGroup")                          + " gW "    + AsC_("moveTabGroupToNewWindow")               +
-  " yv "   +AsC_("LinkHints.activateSelect")               + " yi "    + AsC_("LinkHints.activateCopyImage")          +
-  (Build.NDEBUG ? "" : ` <a-s-f12> ${AsC_("debugBackground")} <s-f12> ${CNameLiterals.focusOptions}`)
+  " yv "   +AsC_("LinkHints.activateSelect")               + " yi "    + AsC_("LinkHints.activateCopyImage")
 
 export const availableCommands_: { readonly [key in kCName]: CommandsNS.Description } & SafeObject = {
   __proto__: null as never,
@@ -902,7 +901,6 @@ export const visualKeys_: VisualModeNS.KeyMap = {
 
     f: VisualAction.EmbeddedFindAndExtendSelection, F: VisualAction.EmbeddedFindToPrevAndExtendSelection,
     n: VisualAction.FindNext, N: VisualAction.FindPrevious,
-    f1: VisualAction.HighlightRange, "a-f1": VisualAction.HighlightRange,
 
     v: VisualAction.VisualMode, V: VisualAction.VisualLineMode, c: VisualAction.CaretMode,
     "/": VisualAction.EmbeddedFindMode, "?": VisualAction.EmbeddedFindModeToPrev,

@@ -24,7 +24,7 @@ import {
   createStyle, getSelectionText, checkDocSelectable, adjustUI, ensureBorder, addUIElement, getSelected, flash_,
   getSelectionOf, getSelectionBoundingBox_, hasGetSelection, focusIframeContentWnd_, maySelectRight_
 } from "./dom_ui"
-import { highlightRange, deactivate as visualDeactivate } from "./visual"
+import { deactivate as visualDeactivate } from "./visual"
 import { keyIsDown as scroll_keyIsDown, beginScroll, onScrolls } from "./scroller"
 import { scrollToMark, setPreviousMarkPosition } from "./marks"
 import { hudHide, hud_box, hudTip, hud_opacity, toggleOpacity as hud_toggleOpacity } from "./hud"
@@ -595,12 +595,7 @@ const onIFrameKeydown = (event: KeyboardEventToPrevent): void => {
     if (i < FindAction.PassDirectly + 1) { h = HandlerResult.Suppress }
       else if (i || eventWrapper.v && (checkKey(eventWrapper, eventWrapper.v), 1)) { /* empty */ }
       else if (keybody !== key) {
-        if (key === `a-${kChar.f1}`) {
-          getZoom_()
-          prepareCrop_();
-          highlightRange(getSelected())
-        }
-        else if (key < "c" || key > "n") { h = HandlerResult.Suppress; }
+        if (key < "c" || key > "n") { h = HandlerResult.Suppress; }
         else if (scroll = keyNames_.indexOf(keybody), scroll > 2 && scroll - 5) {
           beginScroll(eventWrapper, key, keybody);
         }
@@ -608,12 +603,6 @@ const onIFrameKeydown = (event: KeyboardEventToPrevent): void => {
           onHostKeydown(eventWrapper)
         }
         else { h = HandlerResult.Suppress; }
-      }
-      else if (key === kChar.f1) { execCommand(DEL) }
-      else if (key === kChar.f2) {
-        OnFirefox && blur_unsafe(box_)
-        focus()
-        hasResults && focusFocusEdge(1)
       }
       else if (key === kChar.up || key === kChar.down) {
         scroll = historyIndex + (key < "u" ? -1 : 1)
@@ -644,11 +633,7 @@ const onIFrameKeydown = (event: KeyboardEventToPrevent): void => {
 
 const onHostKeydown = (event: HandlerNS.Event): HandlerResult => {
   let key = getMappedKey(event, kModeId.Find), keybody: kChar
-  if (key === kChar.f2) {
-    onUnexpectedBlur && onUnexpectedBlur()
-    doFocus()
-    return HandlerResult.Prevent
-  } else if (key.length > 1 && "c-m-".includes(key[0] + key[1])
+  if (key.length > 1 && "c-m-".includes(key[0] + key[1])
       && ((keybody = keybody_(key)) === kChar.j || keybody === kChar.k)) {
     if (!hasResults && wrapAround) { /* empty */ }
     else if (key.length > 4) {
