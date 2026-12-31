@@ -1,0 +1,92 @@
+:root {
+  --sky: #d7e9f5;
+  --horizon: #fff1df;
+  --light: #fff9e8;
+  --far: #d3d8da;
+  --ridge: #adc4cc;
+  --hill: #7e9fad;
+  --near: #496d80;
+  --panel: #ffffff80;
+  --accent: #30607a;
+  color: #243e52;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sky: #0e172b;
+    --horizon: #455174;
+    --light: #bac9eb;
+    --far: #374465;
+    --ridge: #283754;
+    --hill: #1b2a44;
+    --near: #101c32;
+    --panel: #17243e99;
+    --accent: #b9d9ff;
+    color: #e3edff;
+  }
+}
+body {
+  margin: 0;
+  height: 100vh;
+  background: linear-gradient(var(--sky), var(--horizon) 72%);
+  font-family: system-ui, sans-serif;
+  text-align: center;
+}
+body::before {
+  content: '';
+  position: absolute;
+  left: 72%;
+  bottom: 31%;
+  width: 11vmin;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--light);
+  box-shadow: 0 0 9vmin var(--light);
+}
+main {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 86vh;
+  padding: 12px 0;
+}
+time {
+  display: block;
+  font-size: clamp(36px, 12vmin, 120px);
+  font-variant-numeric: tabular-nums;
+  font-weight: 250;
+  letter-spacing: -.055em;
+  line-height: 1.15;
+}
+#date { margin-top: 1.4vmin; font-size: clamp(14px, 2.3vmin, 21px); letter-spacing: .09em; opacity: .8; }
+section {
+  margin-top: clamp(12px, 4vh, 36px);
+  width: min(82vw, 21em);
+  min-height: 17.1em;
+  padding: .7em 1em 1em;
+  border-radius: 1.3em;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 32px #14263a0d;
+  font-size: clamp(12px, 1.9vmin, 16px);
+  font-variant-numeric: tabular-nums;
+}
+header { display: flex; align-items: center; justify-content: space-between; }
+button { background: none; border: 0; border-radius: .5em; font: inherit; color: inherit; cursor: pointer; }
+button:hover { background: #889eb633; }
+#prev, #next { font-size: 1.5em; width: 1.6em; height: 1.6em; }
+#month { font-weight: 600; padding: .4em .8em; }
+table { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: inherit; }
+th { font-size: .8em; font-weight: 500; opacity: .7; height: 2.6em; }
+td { height: 2.1em; padding: 0; }
+[aria-current="date"] {
+  display: inline-block;
+  width: 2em;
+  line-height: 2;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--sky);
+  font-weight: 600;
+}
+svg { position: absolute; inset: auto 0 0; width: 100%; height: 36%; pointer-events: none; }

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>PDF</title>
+  <link rel="stylesheet" href="pdfjs/pdf_viewer.css">
+  <link rel="stylesheet" href="pdf.css">
+  <script src="loader.js"></script>
+  <script type="module" src="pdf.mjs"></script>
+</head>
+<body>
+  <header>
+    <strong id="name"></strong>
+    <input id="page" type="number" min="1" value="1"> / <span id="total">…</span>
+    <button id="out">−</button><button id="scale">100%</button><button id="in">+</button>
+    <button id="fit">↔</button><button id="dark">◐</button>
+    <button id="find">⌕</button><button id="download">↓</button><button id="print"></button>
+    <button id="native">Chrome</button>
+  </header>
+  <div id="container" tabindex="-1"><div class="pdfViewer"></div></div>
+  <form hidden><input id="query" type="search" autocomplete="off"><output></output>
+    <button id="prev" type="button">↑</button><button id="next">↓</button><button id="close" type="button">×</button>
+  </form>
+  <div id="status" role="status"></div>
+  <div id="sheets"></div>
+</body>
+</html>

@@ -21,6 +21,7 @@
     "gulp-some": "*",
     "gulp-typescript": "^6.0.0-alpha.1",
     "html-minifier": "^4.0.0",
+    "pdfjs-dist": "6.5.438",
     "rimraf": "^5.0.1",
     "rollup": "^3.26.2",
     "seedrandom": "^3.0.5"
@@ -52,7 +53,7 @@
     "lint": "node ./scripts/eslint.js",
     "clean": "gulp clean",
     "local": "gulp local",
-    "build": "npm run tsc && gulp dist",
+    "build": "npm run tsc && gulp dist && node scripts/pdf.js",
     "test": "node --test tests/unit/custom.test.js",
     "package": "npm run build && node scripts/package.js"
   },

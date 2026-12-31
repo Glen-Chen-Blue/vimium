@@ -23,6 +23,8 @@
   "timersTitle": "倒數計時器",
   "tabsTitle": "分頁搜尋（條件可組合）",
   "scopeTitle": "批次操作範圍",
+  "pdfTitle": "PDF 閱讀器",
+  "pdfGuide": "gg / G 第一頁／最後一頁，25gg 跳到第 25 頁。\n+ / - 放大／縮小（10%～500%），= 原始大小，zw 符合寬度，zp 符合整頁，zd 切換深色模式。\n/ 搜尋，n / N 下一筆／上一筆，yy 複製原始網址。\n按 Chrome 改用原生閱讀器。",
   "groupGuide": "輸入名稱搜尋，Enter 加入、建立新群組或執行「移出」。\nCtrl+Enter 改名，Enter 儲存，Esc 取消。\nShift+Enter 跳到群組，可跨視窗。\nShift+Delete 解散群組，保留所有分頁。",
   "timerGuide": "輸入 25m 專注、90s 或 1h30m，Enter 啟動並記住。\n管理清單中按 Enter 暫停或繼續。\nShift+Enter 或 Shift+Delete 刪除預設或取消計時器。\n完成視窗：Enter 重新開始，Esc 關閉。",
   "tabGuide": "@群組名稱　:window 目前視窗　:ungrouped 未分組\n:audio 有聲　:mute 靜音　:pin 釘選\n:dup 重複網址　:sleep 休眠\n範例：:window @work github\nShift+Delete 關閉選取的分頁。",

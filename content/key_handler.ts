@@ -1,6 +1,6 @@
 import {
   doc, esc, os_, isEnabled_, isTop, keydownEvents_, set_esc, safer, Stop_, Lower, OnChrome, OnFirefox, timeStamp_, vApi,
-  chromeVer_, deref_, fgCache, OnEdge, set_inherited_
+  chromeVer_, deref_, fgCache, OnEdge, set_inherited_, injector
 } from "../lib/utils"
 import {
   set_getMappedKey, char_, getMappedKey, isEscape_, getKeyStat_, prevent_, handler_stack, keybody_, SPC, hasShift_ff,
@@ -51,7 +51,15 @@ export function set_passKeys (_newPassKeys: typeof passKeys): void { passKeys = 
 export function set_nextKeys (_newNK: KeyFSM | null): void { nextKeys = _newNK }
 export function set_onPassKey (_newOnPassKey: typeof onPassKey): void { onPassKey = _newOnPassKey }
 export function set_isPassKeysReversed (_newPKReversed: boolean): void { isPassKeysReversed = _newPKReversed }
-export function set_keyFSM (_newKeyFSM: KeyFSM): KeyFSM { return keyFSM = _newKeyFSM }
+const inReader = injector === null && location.pathname === "/pages/pdf.html"
+export function installKeyFSM (_newKeyFSM: KeyFSM): KeyFSM {
+  if (inReader) {
+    const cmd = KeyAction.cmd, z = _newKeyFSM["z"]
+    _newKeyFSM = { ..._newKeyFSM, "+": cmd, "-": cmd, "=": cmd,
+      z: { ...typeof z === "object" ? z : {}, w: cmd, p: cmd, d: cmd } }
+  }
+  return keyFSM = _newKeyFSM
+}
 export function set_mapKeyTypes (_newMapKeyTypes: kMapKey): void { mapKeyTypes = _newMapKeyTypes }
 export function set_mappedKeys (_newMappedKeys: typeof mappedKeys): void { mappedKeys = _newMappedKeys }
 export function set_currentKeys (_newCurrentKeys: string): void { currentKeys = _newCurrentKeys }
@@ -136,7 +144,9 @@ export const checkKey = ((event: HandlerNS.Event, key: string
       prevent_(event.e)
       runtime_port || runtimeConnect()
     }
-    post_({ H: kFgReq.key, k: currentKeys, l: event.i, e: getElDesc_(raw_insert_lock) });
+    if (!inReader || doc.dispatchEvent(new CustomEvent("vimium-pdf-key", { detail: currentKeys, cancelable: true }))) {
+      post_({ H: kFgReq.key, k: currentKeys, l: event.i, e: getElDesc_(raw_insert_lock) })
+    }
     esc!(HandlerResult.Prevent);
     isCmdTriggered = event.i || kKeyCode.True
   } else {

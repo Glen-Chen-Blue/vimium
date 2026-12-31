@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>New Tab</title>
+  <link rel="stylesheet" href="newtab.css">
+  <script src="loader.js"></script>
+  <script type="module" src="newtab.mjs"></script>
+</head>
+<body tabindex="0">
+  <main>
+    <time></time>
+    <div id="date"></div>
+    <section aria-labelledby="month">
+      <header>
+        <button id="prev">‹</button>
+        <button id="month" aria-live="polite"></button>
+        <button id="next">›</button>
+      </header>
+      <table aria-labelledby="month">
+        <thead><tr></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+  <svg viewBox="0 0 1440 420" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="var(--far)" d="M0 95 88 64 134 79 196 46 273 90 320 84 480 159 568 144 640 171 795 111 840 122 934 80 983 92 1060 53 1133 88 1240 26 1326 65 1372 42 1440 55V420H0Z"/>
+    <path fill="var(--ridge)" d="M0 68 106 119 157 111 295 176 353 160 528 212 680 183 730 196 829 159 952 197 1148 136 1190 144 1331 90 1440 138V420H0Z"/>
+    <path fill="var(--hill)" d="M0 193Q132 141 302 225T682 257Q849 197 991 225T1240 178L1440 115V420H0Z"/>
+    <path fill="var(--near)" d="M0 174Q106 185 259 262T630 328Q760 310 925 339T1223 287Q1347 214 1440 210V420H0Z"/>
+  </svg>
+</body>
+</html>

@@ -30,12 +30,18 @@ if (manifest.manifest_version !== 3 || manifest.minimum_chrome_version !== '121'
   throw new Error('Expected Chrome 121 MV3 with English fallback')
 }
 for (const path of Object.keys(archive)) {
-  if (!/\.(js|json|html|css|png|bin|txt)$/.test(path) || /(^|\/)\./.test(path)
+  const pdfAsset = /^pages\/pdfjs\/(?:.*\.(?:svg|gif|bcmap|ttf|pfb|icc)|(?:\w+\/)?LICENSE\w*)$/.test(path)
+  if ((!pdfAsset && !/\.(m?js|json|html|css|png|bin|txt)$/.test(path)) || /(^|\/)\./.test(path)
       || /^(i18n|_locales)\/(?!en\/|zh_TW\/)/.test(path)) {
     throw new Error(`Unexpected file in Chrome package: ${path}`)
   }
 }
 for (const path of [manifest.background.service_worker, manifest.action.default_popup, manifest.options_ui.page,
+  manifest.chrome_url_overrides.newtab, 'pages/newtab.css', 'pages/newtab.mjs', 'pages/blank.html', 'pages/loader.js',
+  'pages/pdf.html', 'pages/pdf.css', 'pages/pdf.mjs',
+  ...['LICENSE', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'pdf_viewer.mjs', 'pdf_viewer.css', 'cmaps/B5-V.bcmap',
+    'standard_fonts/LiberationSans-Regular.ttf', 'wasm/openjpeg_nowasm_fallback.js', 'wasm/jbig2_nowasm_fallback.js']
+    .map(name => `pages/pdfjs/${name}`),
   ...manifest.content_scripts.flatMap(script => script.js), ...Object.values(manifest.icons),
   ...['en', 'zh_TW'].flatMap(lang => [`_locales/${lang}/messages.json`,
     ...['action.js', 'options.js', 'background.json', 'help_dialog.json'].map(file => `i18n/${lang}/${file}`)])]) {

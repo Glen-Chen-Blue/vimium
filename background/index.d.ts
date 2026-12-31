@@ -309,6 +309,7 @@ declare namespace SettingsNS {
     keyMappings: string;
     localeEncoding: string;
     newTabUrl: string;
+    pdfReader: boolean;
     nextPatterns: string;
     notifyUpdate: boolean;
     previousPatterns: string;

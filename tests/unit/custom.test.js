@@ -17,6 +17,45 @@ function load(name, dependencies, globals = {}) {
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
+test('PDF navigation respects scope, native fallback, settings and newer navigations', async () => {
+  const updates = [], session = {}, settingsCache_ = { pdfReader: true }
+  const url = 'https://example.test/report.PDF?download=0#page=3'
+  const tab = { url, incognito: false }
+  let navigate, fileAccess = false
+  load('others', {
+    Origin2_: 'chrome-extension://test/', ready_: Promise.resolve(), settingsCache_, updateHooks_: {}, set_setIcon_() {},
+    browserWebNav_: () => ({ onCommitted: { addListener: fn => { navigate = fn } } }),
+    browser_: { storage: { session: { get: () => session, remove: key => { delete session[key] } } },
+      extension: { isAllowedFileSchemeAccess: cb => cb(fileAccess) } },
+    Tabs_: { get: (_, cb) => cb(tab), update: (id, props) => updates.push([id, props.url]) }, runtimeError_() {}
+  }, { URL, CompletersNS: {}, setTimeout() {} })
+  const visit = (overrides = {}) => navigate({ tabId: 7, frameId: 0, url: tab.url, transitionQualifiers: [], ...overrides })
+  await visit({ frameId: 1 })
+  await visit({ transitionType: 'form_submit' })
+  await visit({ transitionQualifiers: ['forward_back'] })
+  tab.incognito = true
+  await visit()
+  tab.incognito = false
+  settingsCache_.pdfReader = false
+  await visit()
+  settingsCache_.pdfReader = true
+  tab.pendingUrl = 'https://example.test/other'
+  await visit()
+  delete tab.pendingUrl
+  session['vc_native_pdf:7'] = { url, until: Date.now() + 60000 }
+  await visit()
+  assert.deepEqual(updates, [])
+  await visit()
+  assert.deepEqual(updates, [[7, 'chrome-extension://test/pages/pdf.html#' + url]])
+  for (tab.url of ['https://example.test/?url=x.pdf', 'blob:https://example.test/file.pdf', 'file:///test.pdf']) {
+    await visit()
+  }
+  assert.equal(updates.length, 1)
+  fileAccess = true
+  await visit()
+  assert.equal(updates[1][1], 'chrome-extension://test/pages/pdf.html#file:///test.pdf')
+})
+
 function defaultBindings() {
   const source = readFileSync('background/key_mappings.ts', 'utf8')
   const file = ts.createSourceFile('keys.ts', source, ts.ScriptTarget.Latest, true)
@@ -74,7 +113,7 @@ test('both help dialogs render every default key once with localized description
         .map(m => m[1].replaceAll('&lt;', '<').replaceAll('&gt;', '>'))
     assert.deepEqual(keys.sort(), expected, lang)
     assert.doesNotMatch(html, /\bF\d+\b|undefined|\{\{\w+}}/)
-    for (const action of ['Ctrl+Enter', 'Shift+Enter', 'Shift+Delete', ':ungrouped', '1h30m']) {
+    for (const action of ['Ctrl+Enter', 'Shift+Enter', 'Shift+Delete', ':ungrouped', '1h30m', '25gg', 'zw', 'zp', 'zd']) {
       assert.ok(html.includes(action), `${lang}: ${action}`)
     }
   }

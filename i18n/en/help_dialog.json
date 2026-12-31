@@ -23,6 +23,8 @@
   "timersTitle": "Countdown timers",
   "tabsTitle": "Tab search (combine filters)",
   "scopeTitle": "Bulk actions",
+  "pdfTitle": "PDF reader",
+  "pdfGuide": "gg / G first / last page, 25gg goes to page 25.\n+ / - zoom (10–500%), = 100%, zw fit width, zp fit page, zd toggle dark mode.\n/ find, n / N next / previous match, yy copy original URL.\nChoose Chrome to open the original document.",
   "groupGuide": "Type to search. Enter joins, creates a group or applies Remove from group.\nCtrl+Enter renames. Enter saves, Esc cancels.\nShift+Enter jumps to a group, even in another window.\nShift+Delete dissolves the group but keeps its tabs.",
   "timerGuide": "Enter 25m Focus, 90s or 1h30m. Enter starts and saves it.\nIn the active list, Enter pauses or resumes.\nShift+Enter or Shift+Delete forgets a preset or cancels a timer.\nCompletion popup: Enter restarts, Esc dismisses.",
   "tabGuide": "@group name · :window current window · :ungrouped no group\n:audio audible · :mute muted · :pin pinned\n:dup duplicate URL · :sleep discarded\nExample: :window @work github\nShift+Delete closes the selected tab.",

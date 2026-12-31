@@ -22,7 +22,7 @@ import {
 } from "./dom_ui"
 import { hudTip, hud_box } from "./hud"
 import {
-  currentKeys, mappedKeys, set_keyFSM, anyClickHandler, onKeydown, onKeyup,
+  currentKeys, mappedKeys, installKeyFSM, anyClickHandler, onKeydown, onKeyup,
   set_isPassKeysReversed, isPassKeysReversed, set_passKeys, set_mappedKeys, set_mapKeyTypes, keyFSM,
 } from "./key_handler"
 import { HintManager, kSafeAllSelector, set_kSafeAllSelector } from "./link_hints"
@@ -267,7 +267,7 @@ set_requestHandlers([
   },
   /* kBgReq.exitGrab: */ exitGrab as (this: void, request: Req.bg<kBgReq.exitGrab>) => void,
   /* kBgReq.keyFSM: */ function (request: BgReq[kBgReq.keyFSM]): void {
-    safer(set_keyFSM(request.k || keyFSM))
+    safer(installKeyFSM(request.k || keyFSM))
     set_mapKeyTypes(request.t)
     set_mappedKeys(request.m)
     mappedKeys && safer(mappedKeys)

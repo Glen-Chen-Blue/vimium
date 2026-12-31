@@ -1,4 +1,5 @@
 {
+  "pdfReader": "Automatically open .pdf links in Vimium’s PDF reader",
   "comma": ",",
   "NS": " ",
   "win": "Windows",

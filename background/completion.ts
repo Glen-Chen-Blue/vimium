@@ -1,6 +1,6 @@
 import {
   bookmarkCache_, Completion_, os_, CurCVer_, curTabId_, curWndId_, historyCache_, OnChrome, OnFirefox,
-  blank_, recencyForTab_, searchEngines_, evalVimiumUrl_, OnEdge, CONST_
+  blank_, recencyForTab_, searchEngines_, evalVimiumUrl_, OnEdge, CONST_, Origin2_
 } from "./store"
 import { browser_, getGroupId, getTabUrl, isTabMuted, Q_, Tabs_ } from "./browser"
 import * as BgUtils_ from "./utils"
@@ -20,6 +20,12 @@ import {
 import { getTimersState_, parseTimerInput_, formatDuration_, formatRemaining_ } from "./timers"
 
 import MatchType = CompletersNS.MatchType;
+
+const pdfPrefix = Origin2_ + "pages/pdf.html#"
+const searchTabUrl = (tab: Tab): string => {
+  const url = getTabUrl(tab)
+  return url.startsWith(pdfPrefix) ? url.slice(pdfPrefix.length) : url
+}
 import SugType = CompletersNS.SugType;
 import HistoryItem = CompletersNS.HistoryItem
 import BookmarkStatus = CompletersNS.BookmarkStatus
@@ -303,7 +309,7 @@ historyEngine = {
     if (query.o) { return; }
     const urlSet = new Set!<string>()
     for (const tab of tabs) {
-      tab.incognito && tabsInNormal || urlSet.add(getTabUrl(tab))
+      tab.incognito && tabsInNormal || urlSet.add(searchTabUrl(tab))
     }
     historyEngine.filterFill_([], query, urlSet, offset, urlSet.size)
   },
@@ -567,13 +573,13 @@ tabEngine = {
     if (tabFilters.includes(":dup")) {
       for (const t of tabs0) {
         if (!t.url || tabsInNormal && t.incognito || tabFilters.includes(":window") && t.windowId !== curWndId_) { continue }
-        const key = +t.incognito + t.url
+        const key = +t.incognito + searchTabUrl(t)
         counts.set(key, (counts.get(key) || 0) + 1)
       }
     }
     for (const tab of tabs0) {
       if (!wantInCurrentWindow && tabsInNormal && tab.incognito) { continue }
-      const url = getTabUrl(tab)
+      const url = searchTabUrl(tab)
       const tabGid = getGroupId(tab)
       const tabGroup = groupMap && typeof tabGid === "number" ? groupMap.get(tabGid) : null
       if (tabFilters.length && !tabFilters.every(f => {
@@ -646,7 +652,7 @@ tabEngine = {
     for (let ind = 0; ind < tabs.length; ) {
       const tab = tabs[ind++]
       const tabId = tab.id, level = treeMode ? treeLevels.get(tabId)! : 1,
-      url = getTabUrl(tab),
+      url = searchTabUrl(tab),
       visit = recencyForTab_.get(tabId),
       gId = groupMap ? getGroupId(tab) : null,
       gInfo = groupMap && typeof gId === "number" ? groupMap.get(gId) : null,

@@ -12,6 +12,7 @@
     "service_worker": "background/worker.js",
     "type": "module"
   },
+  "chrome_url_overrides": { "newtab": "pages/newtab.html" },
   "commands": {
     "createTab": { "description": "__MSG_createTab_s__" },
     "goBack": { "description": "__MSG_goBack_s__" },

@@ -16,6 +16,30 @@ import { focusOrLaunch_, openUrlReq } from "./open_urls"
 import SugType = CompletersNS.SugType
 import MatchType = CompletersNS.MatchType
 
+// Register synchronously so a suspended MV3 worker can handle the first PDF navigation.
+browserWebNav_()?.onCommitted.addListener(async nav => {
+  const { tabId, url } = nav
+  if (nav.frameId || nav.transitionType === "form_submit" || nav.transitionQualifiers.includes("forward_back")
+      || !(<RegExpI> /^(https?|file):\/\//i).test(url)) { return }
+  const source = new URL(url)
+  if (source.username || source.password || !(<RegExpI> /\.pdf$/i).test(source.pathname)) { return }
+  await settings_.ready_
+  if (!settingsCache_.pdfReader) { return }
+  if (url.startsWith("file:") && !await new Promise<boolean>(resolve =>
+      browser_.extension.isAllowedFileSchemeAccess(resolve))) { return }
+  const key = "vc_native_pdf:" + tabId, session = browser_.storage.session
+  const bypass = (await session.get(key))[key] as { url: string, until: number } | undefined
+  if (bypass) {
+    await session.remove(key)
+    if (bypass.url === url && bypass.until > Date.now()) { return }
+  }
+  Tabs_.get(tabId, tab => {
+    if (!runtimeError_() && tab && !tab.incognito && tab.url === url && (!tab.pendingUrl || tab.pendingUrl === url)) {
+      Tabs_.update(tabId, { url: Origin2_ + "pages/pdf.html#" + url }, runtimeError_)
+    }
+  })
+}, { url: [{ urlMatches: "\\.[pP][dD][fF]($|[?])" }] })
+
 declare const enum OmniboxData {
   DefaultMaxChars = 128,
   MarginH = 160,
