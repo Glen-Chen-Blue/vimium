@@ -215,16 +215,6 @@ export const $$ = ((selector: string, root?: HTMLElement | ShadowRoot | null): E
   return ([] as Element[]).slice.call(list)
 }) as <T extends HTMLElement>(selector: string, root?: HTMLElement | ShadowRoot | null) => T[]
 
-export const toggleDark_ = (dark: SettingsNS.PersistentSettings["autoDarkMode"]): void => {
-  const el = document.head!.querySelector("meta[name=color-scheme]") as HTMLMetaElement
-  const content = dark === 2 ? "light dark" : dark === 1 ? "dark" : "light"
-  if (el.content !== content) {
-    el.content = content
-    const cls = document.documentElement!.classList
-    cls.toggle("no-dark", !dark)
-    cls.toggle("dark", dark === 1)
-  }
-}
 export const toggleReduceMotion_ = (reduced: boolean): void => {
   document.documentElement!.classList.toggle("less-motion", reduced)
 }

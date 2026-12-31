@@ -1,4 +1,9 @@
 {
+  "deviceTheme": "Appearance",
+  "themeAuto": "Automatic",
+  "themeDark": "Dark",
+  "themeLight": "Light",
+  "themeHint": "Saved immediately on this device only. Automatic follows the color scheme Chrome reports to pages.",
   "pdfReader": "Automatically open .pdf links in Vimium’s PDF reader",
   "comma": ",",
   "NS": " ",
@@ -52,6 +57,7 @@
   "JSONTooLarge": "    Fatal Error:\n\nYour settings file \"$1\" seems too large!\n\nAs limited by your browser, the max size is only $2 KB.",
   "cancelImport": "You cancelled importing",
   "importOK": "Import settings data: OK!",
+  "importFailed": "Could not apply these settings: $1. Other settings may have been updated.",
   "resetOK": "Default settings restored",
   "confirmReset": "Restore default settings? This replaces your custom settings."
 }

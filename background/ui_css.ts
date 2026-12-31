@@ -5,7 +5,7 @@ import {
   runOnTee_
 } from "./store"
 import { fetchFile_, nextConfUpdate, spacesRe_ } from "./utils"
-import { getFindCSS_cr_, set_getFindCSS_cr_ } from "./browser"
+import { browser_, getFindCSS_cr_, set_getFindCSS_cr_ } from "./browser"
 import { ready_, broadcastOmniConf_, postUpdate_, setInLocal_, updatePayload_, broadcast_ } from "./settings"
 import { asyncIterFrames_, getFrames_ } from "./ports"
 
@@ -22,6 +22,22 @@ let StyleCacheId_: string
 let findCSS_file_old_cr: FindCSS | null
 let hasReliableWatchers: boolean = OnFirefox && Build.MinFFVer >= FirefoxBrowserVer.MinMediaQueryListenersWorkInBg
 let _mediaTimer = !Build.MV3 && hasReliableWatchers ? -1 : 0
+
+// Chrome's toolbar theme can differ from the color preference exposed to web pages.
+const deviceTheme = (): 0 | 1 | 2 => {
+  const theme = storageCache_.get("vc_theme")
+  return theme === "dark" ? 1 : theme === "light" ? 0 : 2
+}
+browser_.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes["vc_theme"]) { return }
+  void ready_.then(() => {
+    const theme = changes["vc_theme"].newValue
+    if (theme === "dark" || theme === "light") { storageCache_.set("vc_theme", theme) }
+    else { storageCache_.delete("vc_theme") }
+    postUpdate_("autoDarkMode")
+    if (deviceTheme() === 2) { MediaWatcher_.RefreshAll_() }
+  })
+})
 
 export const reloadCSS_ = (action: MergeAction, knownCssStr?: string): SettingsNS.MergedCustomCSS | void => {
   if (action === MergeAction.virtual) {
@@ -294,7 +310,7 @@ export const MediaWatcher_ = {
       MediaWatcher_.watchers_[key] = watcher
     }
     const finalMatched: boolean = typeof watcher === "object" ? watcher.matches : rawMatched != null ? rawMatched
-        : (key ? settingsCache_.autoDarkMode : settingsCache_.autoReduceMotion) === 1
+        : (key ? deviceTheme() : settingsCache_.autoReduceMotion) === 1
     setMediaState_(key, finalMatched, embed ? 0 : 1)
   },
   RefreshAll_ (this: void): void {
@@ -387,7 +403,7 @@ export const setMediaState_ = (key: MediaNS.kName, matched: boolean
 updateHooks_.autoDarkMode = updateHooks_.autoReduceMotion = (value: 0 | 1 | 2 | boolean
       , keyName: "autoReduceMotion" | "autoDarkMode"): void => {
     const key = keyName.length > 12 ? MediaNS.kName.PrefersReduceMotion : MediaNS.kName.PrefersColorScheme;
-    value = typeof value === "boolean" ? value ? 2 : 0 : value
+    value = key === MediaNS.kName.PrefersColorScheme ? deviceTheme() : typeof value === "boolean" ? value ? 2 : 0 : value
     MediaWatcher_.listen_(key, value);
     MediaWatcher_.update_(key, 0, value === 2 ? null : value > 0)
 }

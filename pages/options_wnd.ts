@@ -1,7 +1,7 @@
 import { kPgReq } from "../background/page_messages"
 import {
   CurCVer_, CurFFVer_, OnFirefox, OnChrome, OnEdge, $, $$, post_, disconnect_, isVApiReady_, simulateClick_, PageOs_,
-  toggleDark_, browser_, selfTabId_, enableNextTick_, nextTick_, kReadyInfo, IsEdg_, import2_, BrowserName_, pageTrans_,
+  browser_, selfTabId_, enableNextTick_, nextTick_, kReadyInfo, IsEdg_, import2_, BrowserName_, pageTrans_,
   prevent_
 } from "./async_bg"
 import {
@@ -269,17 +269,12 @@ optionsInitAll_ = function (): void {
   enableNextTick_(kReadyInfo.NONE, kReadyInfo.LOCK);
 
   Option_.all_.keyMappings.onSave_ = () => post_(kPgReq.keyMappingErrors).then(onKeyMappingsError_)
-  let useDarkQuery = true
-  let darkMedia: MediaQueryList | null = matchMedia("(prefers-color-scheme: dark)")
   const onChange = (): void => {
-    if (OnFirefox && (Build.MinFFVer >= FirefoxBrowserVer.MinMediaQueryListenersWorkInBg
-          || CurFFVer_ > FirefoxBrowserVer.MinMediaQueryListenersWorkInBg - 1)) { /* empty */ }
-    else if (!useDarkQuery) { /* empty */ }
-    else { void post_(kPgReq.updateMediaQueries) }
+    void post_(kPgReq.updateMediaQueries)
     setTimeout(useLocalStyle, 34)
   }
   const useLocalStyle = (): void => {
-      const val = !!darkMedia && darkMedia.matches
+      const val = document.documentElement!.classList.contains("dark")
       if (VApi && VApi.z) {
         const root = VApi.y().r
         if (root) {
@@ -309,20 +304,9 @@ optionsInitAll_ = function (): void {
         void (post_(kPgReq.updatePayload, { key: "d", val }) as Promise<SettingsNS.FrontendSettingCache["d"]>)
         .then((val2): void => { VApi!.z!.d = val2 })
       }
-      toggleDark_(val ? 2 : 0)
   }
-  // As https://bugzilla.mozilla.org/show_bug.cgi?id=1550804 said, to simulate color schemes, enable
-  // https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Experimental_features#Color_scheme_simulation
-  (OnChrome ? (Build.MinCVer >= BrowserVer.MinMediaQuery$PrefersColorScheme
-      || CurCVer_ > BrowserVer.MinMediaQuery$PrefersColorScheme - 1) : !OnEdge) ? nextTick_((): void => {
-    if (OnFirefox && Build.MinFFVer < FirefoxBrowserVer.MinMediaQuery$PrefersColorScheme
-        && CurFFVer_ < FirefoxBrowserVer.MinMediaQuery$PrefersColorScheme - 1) {
-      darkMedia = null
-      return
-    }
-    void isVApiReady_.then(onChange)
-    darkMedia!.onchange = onChange
-  }) : (darkMedia = null)
+  document.addEventListener("vimium-theme", onChange)
+  void isVApiReady_.then(onChange)
 
   OnFirefox && setTimeout((): void => {
     const K = GlobalConsts.kIsHighContrast

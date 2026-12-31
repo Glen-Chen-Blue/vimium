@@ -106,7 +106,7 @@ interface ExportedSettings extends Dict<any> {
 
 let _lastBlobURL = "";
 
-const buildExportedFile = (now: Date, want_static: boolean): { text: string, options: number } => {
+const buildExportedFile = (now: Date, want_static: boolean, storage: Partial<AllowedOptions>): { text: string, options: number } => {
   let exported_object: ExportedSettings | null;
   exported_object = Object.create(null) as ExportedSettings & SafeObject;
   exported_object.name = "Vimium C";
@@ -124,19 +124,21 @@ const buildExportedFile = (now: Date, want_static: boolean): { text: string, opt
   if (OnFirefox) {
     exported_object.environment.firefox = CurFFVer_
   }
-  const storage = getSettingsCache_(), all = bgSettings_.defaults_
-  const storedKeys = Object.keys(storage).sort() as (keyof SettingsNS.PersistentSettings)[]
+  const all = bgSettings_.defaults_
+  // Include visible defaults: search engines in particular depend on the source profile's locale.
+  const storedKeys = (Object.keys(all) as (keyof AllowedOptions)[])
+      .filter(key => key in storage || key in Option_.all_).sort()
   omniBlockListRe = null
+  const blockList = storage.omniBlockList ?? all.omniBlockList
   for (const key of storedKeys) {
-    const storedVal = storage[key] as string, defaultVal = all[key]
-    if (storedVal === defaultVal) { continue }
+    const defaultVal = all[key], storedVal = (storage[key] ?? defaultVal) as string
     if (typeof defaultVal !== "string") {
       exported_object[key] = storedVal;
     } else {
       if (storedVal.includes("\n")) {
-        (exported_object[key] = storedVal.split("\n").map(line => maskStr(key, line))).push("")
+        (exported_object[key] = storedVal.split("\n").map(line => maskStr(key, line, blockList))).push("")
       } else {
-        exported_object[key] = maskStr(key, storedVal)
+        exported_object[key] = maskStr(key, storedVal, blockList)
       }
     }
   }
@@ -168,14 +170,15 @@ const buildExportedFile = (now: Date, want_static: boolean): { text: string, opt
   return { text: exported_data, options: storedKeys.length }
 }
 
-exportBtn_.onclick = function (event): void {
+exportBtn_.onclick = async function (event): Promise<void> {
+  const storage = await post_(kPgReq.settingsCache)
   if (_lastBlobURL) {
     URL.revokeObjectURL(_lastBlobURL);
     _lastBlobURL = "";
   }
   const now = new Date()
   const all_static = event ? event.ctrlKey || event.metaKey || event.shiftKey : false
-  const blob_data = buildExportedFile(now, all_static).text, d_s = formatDate_(now)
+  const blob_data = buildExportedFile(now, all_static, storage).text, d_s = formatDate_(now)
   let file_name = "vimium_c-";
   if (all_static) {
     file_name += "settings";
@@ -202,9 +205,9 @@ exportBtn_.onclick = function (event): void {
     , "color:darkred", file_name, "color:auto", "color:darkblue", d_s, "color:auto");
 };
 
-function maskStr (key: keyof SettingsNS.PersistentSettings, str: string): string {
+function maskStr (key: keyof SettingsNS.PersistentSettings, str: string, blockList: string): string {
   // this solution is from https://stackoverflow.com/a/30106551/5789722
-  return str && (key === "omniBlockList" || isExpectingHidden(str))
+  return str && (key === "omniBlockList" || str.startsWith("$base64:") || isExpectingHidden(str, blockList))
       ? "$base64:" + btoa(encodeURIComponent(str).replace(<RegExpG & RegExpSearchable<1>> /%([0-9A-F]{2})/g,
           (_s, hex): string => String.fromCharCode(parseInt(hex, 16))
       )) : str
@@ -213,10 +216,10 @@ function maskStr (key: keyof SettingsNS.PersistentSettings, str: string): string
 let omniBlockListRe: RegExpOne | null | false = null
 
 /** @see {@link ../background/browsing_data_manager.ts#updateHooks_.omniBlockList} */
-function isExpectingHidden (word: string): boolean {
+function isExpectingHidden (word: string, blockList: string): boolean {
   if (omniBlockListRe == null) {
     const arr: string[] = []
-    for (let line of (<string> bgSettings_.get_("omniBlockList")).split("\n")) {
+    for (let line of blockList.split("\n")) {
       if (line.trim() && line[0] !== "#") {
         arr.push(line)
       }
@@ -228,7 +231,8 @@ function isExpectingHidden (word: string): boolean {
 
 function decodeStrOption (new_value: string | string[]): string {
   if (new_value instanceof Array) {
-    new_value = new_value.join("\n").trimRight();
+    // Export appends one empty sentinel; preserve any actual trailing lines and spaces.
+    new_value = (new_value[new_value.length - 1] === "" ? new_value.slice(0, -1) : new_value).join("\n")
   }
   new_value = new_value.replace(<RegExpG> /\r\n?/g, "\n").replace(<RegExpG> /\xa0/g, " ")
   return new_value.replace(<RegExpG & RegExpSearchable<1>> /^\$base64:(.*)/gm, (f, masked) => {
@@ -261,14 +265,16 @@ async function _importSettings(time: number, new_data: ExportedSettings, reset?:
     return;
   }
   const now = new Date()
-  const old_settings_file = buildExportedFile(now, false)
+  bgSettings_.resetCache_()
+  await bgSettings_.preloadCache_()
+  const old_settings_file = buildExportedFile(now, false, getSettingsCache_())
   Object.setPrototypeOf(new_data, null)
   {
     const dict2 = new_data[OnFirefox ? "firefox" : OnEdge ? "edge" : OnSafari ? "safari"
         : "chromium" in new_data ? "chromium" : "chrome"]
     dict2 && typeof dict2 === "object" && Object.assign(new_data, dict2)
   }
-  if (new_data.vimSync == null) {
+  if (new_data.vimSync === undefined) {
     const curSync = <boolean | null> bgSettings_.get_("vimSync"), keep = curSync && confirm(oTrans_("keepSyncing"));
     new_data.vimSync = keep || (curSync != null ? false : null)
     if (curSync) {
@@ -370,7 +376,8 @@ async function _importSettings(time: number, new_data: ExportedSettings, reset?:
       _ref.keyMappings = tmp1;
     }
   }
-  await Promise.all((Object.values(_ref) as Option_<keyof AllowedOptions>[]).map(async (item): Promise<void> => {
+  const failed: string[] = []
+  const importOption = async (item: Option_<keyof AllowedOptions>): Promise<void> => {
     let key: keyof AllowedOptions = item.field_, new_value: (typeof item)["previous_"] = new_data[key];
     delete new_data[key];
     if (!(key in all)) { return } // such as "optionalPermissions"
@@ -381,7 +388,7 @@ async function _importSettings(time: number, new_data: ExportedSettings, reset?:
       if (typeof all[key] === "string") {
         new_value = decodeStrOption(new_value as string | string[])
       }
-      new_value = await item.normalize_(new_value)
+      if (new_value !== all[key]) { new_value = await item.normalize_(new_value) }
     }
     if (!item.areEqual_(await item.innerFetch_(), new_value)) {
       logUpdate("import", key, new_value);
@@ -391,11 +398,14 @@ async function _importSettings(time: number, new_data: ExportedSettings, reset?:
       }
       await item.fetch_()
       return item.onSave_()
-    } else if (!item.saved_) {
-      return item.fetch_()
+    } else if (!item.saved_ || !item.areEqual_(item.previous_, new_value)) {
+      await item.fetch_()
+      return item.onSave_()
     }
-  })).catch((err): void => { logUpdate("[ERROR] importing options failed", "cause:", err) })
-  await Promise.all(Object.keys(new_data).map(async (key): Promise<void> => {
+  }
+  await Promise.all((Object.values(_ref) as Option_<keyof AllowedOptions>[]).map(item =>
+      importOption(item).catch(() => { failed.push(item.field_) })))
+  const importRemaining = async (key: string): Promise<void> => {
     let new_value = new_data[key];
     type SettingKeys = Exclude<keyof SettingsNS.SettingsWithDefaults, keyof typeof _ref>;
     if (new_value == null) {
@@ -423,7 +433,8 @@ async function _importSettings(time: number, new_data: ExportedSettings, reset?:
       logUpdate("save", key, new_value);
       return post_(kPgReq.setInLocal, { key, val: new_value })
     }
-  })).catch((err): void => { logUpdate("[ERROR] saving fields failed", "cause:", err) })
+  }
+  await Promise.all(Object.keys(new_data).map(key => importRemaining(key).catch(() => { failed.push(key) })))
   enableNextTick_(kReadyInfo.NONE, kReadyInfo.LOCK)
   await 0 // eslint-disable-line @typescript-eslint/await-thenable
   saveBtn_.onclick(false);
@@ -437,6 +448,10 @@ async function _importSettings(time: number, new_data: ExportedSettings, reset?:
   }
   console.info("import settings: finished.")
   console.groupEnd()
+  if (failed.length) {
+    alert(oTrans_("importFailed", [failed.join(", ")]))
+    return
+  }
   const root = VApi && VApi.y().r
   const node = root && root.querySelector("#HCls") as HTMLElement;
   if (node) { // reload help dialog

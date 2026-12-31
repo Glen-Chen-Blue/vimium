@@ -38,7 +38,7 @@ for (const path of Object.keys(archive)) {
 }
 for (const path of [manifest.background.service_worker, manifest.action.default_popup, manifest.options_ui.page,
   manifest.chrome_url_overrides.newtab, 'pages/newtab.css', 'pages/newtab.mjs', 'pages/blank.html', 'pages/loader.js',
-  'pages/pdf.html', 'pages/pdf.css', 'pages/pdf.mjs',
+  'pages/pdf.html', 'pages/pdf.css', 'pages/pdf.mjs', 'pages/theme.mjs',
   ...['LICENSE', 'pdf.min.mjs', 'pdf.worker.min.mjs', 'pdf_viewer.mjs', 'pdf_viewer.css', 'cmaps/B5-V.bcmap',
     'standard_fonts/LiberationSans-Regular.ttf', 'wasm/openjpeg_nowasm_fallback.js', 'wasm/jbig2_nowasm_fallback.js']
     .map(name => `pages/pdfjs/${name}`),

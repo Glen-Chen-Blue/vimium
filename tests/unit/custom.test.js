@@ -17,6 +17,32 @@ function load(name, dependencies, globals = {}) {
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
+test('settings export captures live values and visible defaults without losing masked or multiline text', async () => {
+  const source = readFileSync('pages/options_ext.ts', 'utf8')
+  const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 })
+  const elements = {}, exportBtn_ = {}
+  const defaults_ = { pdfReader: true, searchUrl: 'https://example.test/?q=$s', omniBlockList: '', userDefinedCss: '',
+    vimSync: null, hiddenSetting: false }
+  const live = { pdfReader: false, omniBlockList: '隱藏', userDefinedCss: '$base64:YWJj\n隱藏\nline  \n\n' }
+  const deps = { exportBtn_, $: id => elements[id] ||= {}, ExclusionRulesOption_: class {}, manifest_: { version: '1' },
+    bgSettings_: { defaults_, platform_: 'win' }, kPgReq: { settingsCache: 1 }, post_: async () => live, escapeAllForRe_: s => s,
+    Option_: { all_: { pdfReader: {}, searchUrl: {}, vimSync: {}, optionalPermissions: {} } }, simulateClick_() {} }
+  let blob
+  const context = { exports: {}, require: () => deps, Blob, btoa, atob, console: { info() {} },
+    document: { createElement: () => ({}) }, URL: { createObjectURL: b => { blob = b; return 'blob:test' } } }
+  runInNewContext(js + '\nexports.decode = value => decodeStrOption(JSON.parse(value))', context)
+  await exportBtn_.onclick(null)
+  const backup = JSON.parse(await blob.text())
+  assert.equal(backup.pdfReader, false)
+  assert.equal(backup.searchUrl, defaults_.searchUrl)
+  assert.equal(backup.vimSync, null)
+  assert.ok(!('hiddenSetting' in backup) && !('optionalPermissions' in backup))
+  assert.ok(!JSON.stringify(backup).includes('隱藏'))
+  for (const key of ['omniBlockList', 'userDefinedCss']) {
+    assert.equal(context.exports.decode(JSON.stringify(backup[key])), live[key])
+  }
+})
+
 test('PDF navigation respects scope, native fallback, settings and newer navigations', async () => {
   const updates = [], session = {}, settingsCache_ = { pdfReader: true }
   const url = 'https://example.test/report.PDF?download=0#page=3'

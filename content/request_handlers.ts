@@ -364,9 +364,9 @@ set_requestHandlers([
         + ".btn{flex:1;height:38px;line-height:38px;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;user-select:none}"
         + ".pri{background:#1a73e8;color:#fff}.pri:hover{background:#1557b0}"
         + ".sec{background:#eef1f5;color:#1f2328}.sec:hover{background:#dfe5ec}"
-        + "@media(prefers-color-scheme:dark){.card{background:#1c1e24;color:#f0f3f6;border-top-color:#ff6b6b}"
+        + (fgCache.d ? ".card{background:#1c1e24;color:#f0f3f6;border-top-color:#ff6b6b}"
         + ".badge{color:#ff6b6b}.meta{color:#9aa4b2}.pri{background:#4c8df6}.pri:hover{background:#3b7de8}"
-        + ".sec{background:#2c303a;color:#f0f3f6}.sec:hover{background:#393f4c}}"
+        + ".sec{background:#2c303a;color:#f0f3f6}.sec:hover{background:#393f4c}" : "")
     const card = createElement_("div")
     card.className = "card"
     const badge = createElement_("div")

@@ -358,7 +358,7 @@ declare namespace SettingsNS {
   interface MergedCustomCSS { ui: string; find: FindCSS; omni: string }
   type LocalSettingNames = "innerCSS" | "findCSS" | "omniCSS" | "i18n_f" | "vomnibarPage_f" | "newTabUrl_f"
       | "ignoreKeyboardLayout" | "mapModifier" | "ignoreCapsLock"
-      | "findModeRawQueryList" | GlobalConsts.kIsHighContrast | `${string}|${string}`
+      | "findModeRawQueryList" | "vc_theme" | GlobalConsts.kIsHighContrast | `${string}|${string}`
 
   // type NameList = Array<SettingNames>;
 }

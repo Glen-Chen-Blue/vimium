@@ -10,19 +10,17 @@
   --accent: #30607a;
   color: #243e52;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --sky: #0e172b;
-    --horizon: #455174;
-    --light: #bac9eb;
-    --far: #374465;
-    --ridge: #283754;
-    --hill: #1b2a44;
-    --near: #101c32;
-    --panel: #17243e99;
-    --accent: #b9d9ff;
-    color: #e3edff;
-  }
+:root.dark {
+  --sky: #0e172b;
+  --horizon: #455174;
+  --light: #bac9eb;
+  --far: #374465;
+  --ridge: #283754;
+  --hill: #1b2a44;
+  --near: #101c32;
+  --panel: #17243e99;
+  --accent: #b9d9ff;
+  color: #e3edff;
 }
 body {
   margin: 0;

@@ -1,4 +1,9 @@
 {
+  "deviceTheme": "外觀",
+  "themeAuto": "自動",
+  "themeDark": "深色",
+  "themeLight": "淺色",
+  "themeHint": "立即儲存，只套用於這台裝置。自動模式跟隨 Chrome 提供給網頁的色彩偏好。",
   "pdfReader": "自動使用 Vimium 閱讀器開啟 .pdf 連結",
   "period": "。",
   "semicolon": "；",
@@ -169,6 +174,7 @@
   "JSONTooLarge": "無法匯入「$1」，備份檔不能超過 $2 KB。",
   "cancelImport": "已取消匯入設定",
   "importOK": "已匯入設定",
+  "importFailed": "以下設定無法套用：$1。其他設定可能已更新。",
   "resetOK": "已還原預設值",
   "confirmReset": "要還原預設值嗎？這會取代你的自訂設定。",
   "rec_perm": "【建議】",

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Timer Done!</title>
 <meta name="color-scheme" content="light dark">
+<script type="module" src="theme.mjs" blocking="render"></script>
 <style>
   :root {
     --bg: #ffffff;
@@ -17,8 +18,7 @@
     --btn-secondary-hover: #dfe5ec;
     --btn-secondary-fg: #1f2328;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
+  :root.dark {
       --bg: #1c1e24;
       --fg: #f0f3f6;
       --muted: #9aa4b2;
@@ -29,7 +29,6 @@
       --btn-secondary-bg: #2c303a;
       --btn-secondary-hover: #393f4c;
       --btn-secondary-fg: #f0f3f6;
-    }
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {

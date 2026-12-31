@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <title>Vimium C Custom · Options</title>
     <meta name="color-scheme" content="light dark">
+    <script type="module" src="theme.mjs" blocking="render"></script>
     <script defer src="define.js" blocking="render"></script>
     <script type="module" src="async_bg.js" blocking="render"></script>
     <script type="module" src="options_base.js" blocking="render"></script>
@@ -188,6 +189,15 @@ key: https://c.com/$s/space=\s\ space_end
         </div></td>
       </tr>
         <tr><td colspan="2"><header id="advanced" data-i="39">Advanced Options</header></td><td></td></tr>
+        <tr>
+          <td class="caption"><label for="deviceTheme" data-i="deviceTheme">Appearance</label></td>
+          <td><select id="deviceTheme">
+            <option value="auto" data-i="themeAuto">Automatic</option>
+            <option value="dark" data-i="themeDark">Dark</option>
+            <option value="light" data-i="themeLight">Light</option>
+          </select></td>
+          <td class="help"><div class="help-inner" data-i="themeHint">Saved immediately on this device only. Automatic follows the color scheme Chrome reports to pages.</div></td>
+        </tr>
         <tr id="optionalPermissionsBox">
           <td class="caption" data-i="103_2">Optional permissions</td>
           <td id="optionalPermissions" data-model="">
