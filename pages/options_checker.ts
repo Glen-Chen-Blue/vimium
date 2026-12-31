@@ -229,6 +229,7 @@ Option_.all_.vimSync.allowToSave_ = function (): boolean {
   return true;
 };
 
+if (Option_.all_.keyboard) {
 Option_.all_.keyboard.checker_ = {
   status_: 0,
   check_ (data): SettingsNS.FrontendSettings["keyboard"] {
@@ -240,6 +241,7 @@ Option_.all_.keyboard.checker_ = {
         ) as SettingsNS.FrontendSettings["keyboard"]
   }
 };
+}
 
 type CssOptions = CssSelectorOption_<"passEsc"> | CssSelectorOption_<"ignoreReadonly">
 let _validCssSelectors: Dict<BOOL> = {}
@@ -352,7 +354,11 @@ const checkCssSelector = (opt: CssOptions, value: string): string => {
   return stream
 }
 
-Option_.all_.passEsc.checker_ = { status_: 0, check_: checkCssSelector.bind(null
-    , Option_.all_.passEsc as CssSelectorOption_<"passEsc">) }
-Option_.all_.ignoreReadonly.checker_ = { status_: 0, check_: checkCssSelector.bind(null
-    , Option_.all_.ignoreReadonly as CssSelectorOption_<"ignoreReadonly">) }
+if (Option_.all_.passEsc) {
+  Option_.all_.passEsc.checker_ = { status_: 0, check_: checkCssSelector.bind(null
+      , Option_.all_.passEsc as CssSelectorOption_<"passEsc">) }
+}
+if (Option_.all_.ignoreReadonly) {
+  Option_.all_.ignoreReadonly.checker_ = { status_: 0, check_: checkCssSelector.bind(null
+      , Option_.all_.ignoreReadonly as CssSelectorOption_<"ignoreReadonly">) }
+}

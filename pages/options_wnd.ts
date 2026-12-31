@@ -247,7 +247,8 @@ let optionsInit1_ = function (): void {
   }, browserLinks)
 
   if (OnFirefox || OnChrome) {
-    nextTick_((el): void => {
+    const elChromeExtVomnibar = $("#chromeExtVomnibar")
+    elChromeExtVomnibar && nextTick_((el): void => {
       const children = el.children, anchor = children[1] as HTMLAnchorElement, name = oTrans_("NewTabAdapter");
       if (OnFirefox) {
         children[0].textContent = "moz";
@@ -255,7 +256,7 @@ let optionsInit1_ = function (): void {
         anchor.href = GlobalConsts.FirefoxAddonPrefix + "newtab-adapter/?src=external-vc-options_omni";
       }
       anchor.title = name + " - " + oTrans_(OnFirefox ? "addons" : "webstore");
-    }, $("#chromeExtVomnibar"));
+    }, elChromeExtVomnibar);
   }
 
   const onRefStatClick = (event: MouseEventToPrevent): void => {

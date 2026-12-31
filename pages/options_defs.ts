@@ -675,7 +675,7 @@ filterLinkHintsOption_.onSave_ = function (): void {
     const enableFilterLinkHints = filterLinkHintsOption_.readValueFromElement_() // also used during change events
     linkHintNumbersOption_.element_.style.display = enableFilterLinkHints ? "" : "none"
     linkHintCharactersOption_.element_.style.display = enableFilterLinkHints ? "none" : ""
-    BooleanOption_.ToggleDisabled_(Option_.all_.waitForEnter.element_, !enableFilterLinkHints)
+    Option_.all_.waitForEnter && BooleanOption_.ToggleDisabled_(Option_.all_.waitForEnter.element_, !enableFilterLinkHints)
     void linkHintCharactersOption_.onSave_()
     void linkHintNumbersOption_.onSave_()
   })
@@ -684,21 +684,25 @@ delayBinding_(filterLinkHintsOption_.element_, "change", filterLinkHintsOption_.
 
 const keyLayout = Option_.all_.keyLayout
 const [elAlwaysIgnore, elIgnoreIfAlt, elIgnoreIfNotASCII, elIgnoreCaps, elMapModifier, elInPrivResistFp] =
-    $$<HTMLInputElement>("input", keyLayout.element_)
+    $$<HTMLInputElement>("input", keyLayout.element_) as Array<HTMLInputElement | undefined>
 keyLayout.readValueFromElement_ = (): number => {
   let flags: kKeyLayout = 0
-  if (elAlwaysIgnore.checked) {
+  if (elAlwaysIgnore!.checked) {
     flags = kKeyLayout.alwaysIgnore
   } else {
-    flags |= elIgnoreIfAlt.checked ? kKeyLayout.ignoreIfAlt : 0
-    flags |= elIgnoreIfNotASCII.checked ? kKeyLayout.ignoreIfNotASCII
-        : elIgnoreIfNotASCII.indeterminate ? kKeyLayout.inCmdIgnoreIfNotASCII : 0
-    flags |= elIgnoreCaps.checked ? kKeyLayout.ignoreCaps : elIgnoreCaps.indeterminate ? kKeyLayout.ignoreCapsOnMac : 0
+    flags |= elIgnoreIfAlt!.checked ? kKeyLayout.ignoreIfAlt : 0
+    flags |= elIgnoreIfNotASCII!.checked ? kKeyLayout.ignoreIfNotASCII
+        : elIgnoreIfNotASCII!.indeterminate ? kKeyLayout.inCmdIgnoreIfNotASCII : 0
+    flags |= elIgnoreCaps!.checked ? kKeyLayout.ignoreCaps : elIgnoreCaps!.indeterminate ? kKeyLayout.ignoreCapsOnMac : 0
   }
-  flags |= elMapModifier.checked ? kKeyLayout.mapRightModifiers
-      : elMapModifier.indeterminate ? kKeyLayout.mapLeftModifiers : 0
-  flags |= elInPrivResistFp.checked ? kKeyLayout.inPrivResistFp_ff : 0
   const old = keyLayout.previous_
+  flags |= elMapModifier
+      ? (elMapModifier.checked ? kKeyLayout.mapRightModifiers
+          : elMapModifier.indeterminate ? kKeyLayout.mapLeftModifiers : 0)
+      : old & (kKeyLayout.mapRightModifiers | kKeyLayout.mapLeftModifiers)
+  flags |= elInPrivResistFp
+      ? (elInPrivResistFp.checked ? kKeyLayout.inPrivResistFp_ff : 0)
+      : old & kKeyLayout.inPrivResistFp_ff
   if (old & kKeyLayout.fromOld && (old & ~kKeyLayout.fromOld) === flags) { flags |= kKeyLayout.fromOld }
   return flags
 }
@@ -706,15 +710,17 @@ let _lastKeyLayoutValue: kKeyLayout
 let _iprf_visible = true
 keyLayout.populateElement_ = (value: number): void => {
   const always = !!(value & kKeyLayout.alwaysIgnore)
-  elAlwaysIgnore.checked = always
-  elIgnoreIfAlt.checked = always || !!(value & kKeyLayout.ignoreIfAlt)
-  elIgnoreIfNotASCII.checked = always || !!(value & kKeyLayout.ignoreIfNotASCII)
-  elIgnoreIfNotASCII.indeterminate = !!(value & kKeyLayout.inCmdIgnoreIfNotASCII)
-  elIgnoreCaps.checked = always || !!(value & kKeyLayout.ignoreCaps)
-  elIgnoreCaps.indeterminate = !!(value & kKeyLayout.ignoreCapsOnMac)
-  elInPrivResistFp.checked = !!(value & kKeyLayout.inPrivResistFp_ff)
-  elMapModifier.checked = !!(value & kKeyLayout.mapRightModifiers)
-  elMapModifier.indeterminate = !!(value & (kKeyLayout.mapLeftModifiers))
+  elAlwaysIgnore!.checked = always
+  elIgnoreIfAlt!.checked = always || !!(value & kKeyLayout.ignoreIfAlt)
+  elIgnoreIfNotASCII!.checked = always || !!(value & kKeyLayout.ignoreIfNotASCII)
+  elIgnoreIfNotASCII!.indeterminate = !!(value & kKeyLayout.inCmdIgnoreIfNotASCII)
+  elIgnoreCaps!.checked = always || !!(value & kKeyLayout.ignoreCaps)
+  elIgnoreCaps!.indeterminate = !!(value & kKeyLayout.ignoreCapsOnMac)
+  if (elInPrivResistFp) { elInPrivResistFp.checked = !!(value & kKeyLayout.inPrivResistFp_ff) }
+  if (elMapModifier) {
+    elMapModifier.checked = !!(value & kKeyLayout.mapRightModifiers)
+    elMapModifier.indeterminate = !!(value & (kKeyLayout.mapLeftModifiers))
+  }
   _lastKeyLayoutValue = value
   onAlwaysIgnoreChange()
   if (Option_.onFgCacheUpdated_) {
@@ -723,21 +729,21 @@ keyLayout.populateElement_ = (value: number): void => {
       Option_.onFgCacheUpdated_!()
     })
   }
-  if (!OnFirefox && _iprf_visible) {
+  if (!OnFirefox && _iprf_visible && elInPrivResistFp) {
     (elInPrivResistFp as HTMLElement as EnsuredMountedHTMLElement
         ).parentElement.parentElement.parentElement.style.display = "none"
     _iprf_visible = false
   }
 }
 const onAlwaysIgnoreChange = (ev?: EventToPrevent): void => {
-  const always = elAlwaysIgnore.checked
-  BooleanOption_.ToggleDisabled_(elIgnoreIfAlt, always)
-  BooleanOption_.ToggleDisabled_(elIgnoreIfNotASCII, always)
-  BooleanOption_.ToggleDisabled_(elIgnoreCaps, always)
+  const always = elAlwaysIgnore!.checked
+  BooleanOption_.ToggleDisabled_(elIgnoreIfAlt!, always)
+  BooleanOption_.ToggleDisabled_(elIgnoreIfNotASCII!, always)
+  BooleanOption_.ToggleDisabled_(elIgnoreCaps!, always)
   if (!ev) { /* empty */ }
   else if (always) {
-    elIgnoreIfAlt.checked = elIgnoreIfNotASCII.checked = elIgnoreCaps.checked = true
-    elIgnoreIfNotASCII.indeterminate = elIgnoreCaps.indeterminate = false
+    elIgnoreIfAlt!.checked = elIgnoreIfNotASCII!.checked = elIgnoreCaps!.checked = true
+    elIgnoreIfNotASCII!.indeterminate = elIgnoreCaps!.indeterminate = false
   } else {
     const old = keyLayout.innerFetch_()
     if (typeof old === "number" && !(_lastKeyLayoutValue & kKeyLayout.alwaysIgnore)) {
@@ -767,6 +773,7 @@ delayBinding_(keyLayout.element_, "input", (event): void => {
   }
 }, true)
 
+if (Option_.all_.vomnibarPage) {
 Option_.all_.vomnibarPage.onSave_ = function (): void {
   const {element_: element2} = this, url: string = this.previous_
     , isExtPage = url.startsWith(location.protocol) || url.startsWith("front/")
@@ -789,6 +796,7 @@ Option_.all_.vomnibarPage.onSave_ = function (): void {
     this.showError_("")
   }
 }
+}
 
 Option_.all_.userDefinedCss.onSave_ = function () {
   if (!this.element_.classList.contains("debugging")) { return }
@@ -808,11 +816,13 @@ Option_.all_.userDefinedCss.onSave_ = function () {
   })
 }
 
+if (Option_.all_.autoReduceMotion) {
 Option_.all_.autoReduceMotion.onSave_ = function (): void {
   nextTick_(() => {
     const value = this.previous_
     toggleReduceMotion_(value === 2 ? matchMedia("(prefers-reduced-motion: reduce)").matches : value > 0)
   })
+}
 }
 
 const onBeforeUnload = (): string => {
