@@ -192,6 +192,10 @@ function show (text: string, manual: boolean, icon: boolean, x?: number, y?: num
       else { closeTranslation() }
     }
     else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { submit() }
+    else if (root.activeElement === input && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
+        && (e.key === "h" || e.key === "l")) {
+      getSelection_().modify("move", e.key === "h" ? "backward" : "forward", "character")
+    }
     else if (root.activeElement === input || e.ctrlKey || e.metaKey || e.altKey) { return }
     else if (e.key === "e" || e.key === "i") {
       input.focus()

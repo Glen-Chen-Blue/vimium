@@ -32,7 +32,7 @@
   "groupGuide": "輸入名稱搜尋，Enter 加入、建立新群組或執行「移出」。\nCtrl+Enter 改名，Enter 儲存，Esc 取消。\nShift+Enter 跳到群組，可跨視窗。\nShift+Delete 解散群組，保留所有分頁。",
   "timerGuide": "輸入 25m 專注、90s 或 1h30m，Enter 啟動並記住。\n管理清單中按 Enter 暫停或繼續。\nShift+Enter 或 Shift+Delete 刪除預設或取消計時器。\n完成視窗：Enter 重新開始，Esc 關閉。",
   "tabGuide": "@群組名稱　:window 目前視窗　:ungrouped 未分組\n:audio 有聲　:mute 靜音　:pin 釘選\n:dup 重複網址　:sleep 休眠\n範例：:window @work github\nShift+Delete 關閉選取的分頁。",
-  "omniGuide": "↑ / ↓ 或 Shift+Tab / Tab 選擇上一筆或下一筆。\nCtrl+K / J 或 Ctrl+P / N 也可移動。\nPageUp / PageDown 或 Shift+↑ / ↓ 翻頁。\nEnter 確認，Esc 取消。",
+  "omniGuide": "搜尋與翻譯輸入框：Ctrl+H / L 將游標向左／右移動一個字元。\n↑ / ↓ 或 Shift+Tab / Tab 選擇上一筆或下一筆。\nCtrl+K / J 或 Ctrl+P / N 也可移動。\nPageUp / PageDown 或 Shift+↑ / ↓ 翻頁。\nEnter 確認，Esc 取消。",
   "visualGuide": "h j k l 移動，w b e 按單字移動，0 / $ 行首／尾。\ngg / G 文件首尾，aw / as / ap 選取單字／句子／段落。\no 反轉方向，y / Y 複製選取內容／整行。\nv / V / c 自由選取／整行／游標，Esc 退出。\n一般模式：ma 標記位置，`a 跳回。",
   "scopeGuide": "同主機重新載入可跨視窗，主機名稱與連接埠須相同，無痕與一般視窗分開處理。\n清理僅比對目前視窗完整相同的 HTTP(S) 網址（含查詢與片段），保留使用中、釘選、有聲及正在切換網址的分頁。",
   "VerIs": "版本：",

@@ -632,6 +632,10 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   onKeydown_ (event: KeyboardEventToPrevent): void {
     const a = Vomnibar_, n = event.keyCode, focused = a.focused_,
     { mapped, key } = n !== kKeyCode.ime ? a.getMappedKey_(event) : { mapped: false, key: "" }
+    if (focused && !event.isComposing && (key === "c-h" || key === "c-l")) {
+      getSelection().modify("move", key === "c-h" ? "backward" : "forward", "character")
+      return
+    }
     if (a.renameGroup_ >= 0) {
       if (n === kKeyCode.enter && !event.repeat) {
         const req: Req.fg<kFgReq.tabGroup> = { H: kFgReq.tabGroup, a: "rename", g: a.renameGroup_, t: a.input_.value.trim() }

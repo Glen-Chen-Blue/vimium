@@ -68,6 +68,7 @@
 
 ### 進階操作
 
+- 搜尋列、群組改名及翻譯原文輸入框：`Ctrl+H` / `Ctrl+L` 將游標向左／右移動一個字元。
 - 搜尋列：`↑` / `↓`、`Shift+Tab` / `Tab`、`Ctrl+K` / `Ctrl+J` 或 `Ctrl+P` / `Ctrl+N` 選取，`PageUp` / `PageDown` 或 `Shift+↑` / `Shift+↓` 翻頁，`Enter` 確認，`Esc` 取消。
 - `T` 可組合關鍵字與 `@群組名稱`、`:audio` 有聲、`:mute` 靜音、`:pin` 釘選、`:dup` 重複網址、`:sleep` 休眠、`:window` 目前視窗、`:ungrouped` 未分組。例如 `:window @work github`。`Shift+Delete` 關閉選取的分頁。
 - `R` 比對主機名稱和連接埠；`gD` 只處理完整網址相同的分頁，查詢參數或 `#` 片段不同就保留。
