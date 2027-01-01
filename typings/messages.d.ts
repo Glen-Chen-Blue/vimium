@@ -375,6 +375,7 @@ interface CmdOptions {
     keepHover?: true | false | "auto" | "never" | /* or >= 20 */ 20
     acrossFrames?: true | false
     scrollable?: "host-re##css-selector;..."
+    area?: "select" | "next"
     wait?: number | boolean | null
     minDuration?: number // default to 100 for 100 pixels
     dir?: 1 | -1 | 0.5 | -0.5;

@@ -614,6 +614,7 @@ const defaultKeyMappings_: string =
   " d "    +AsC_("scrollPageDown")      +" f "      +AsC_("LinkHints.activate")  +
   " G "    +AsC_("scrollToBottom")      +" gf "     +AsC_("nextFrame")           +
   " gg "   +AsC_("scrollToTop")         +" gi "     +AsC_("focusInput")          +
+  " gs "   +AsC_("selectScrollArea")    +" gS "     +AsC_("nextScrollArea")      +
   " zt " +AsC_("translateSelection")+" zT " +AsC_("translateInput") +
   " gt "   +AsC_("Vomnibar.activateTimers")+" gu "  +AsC_("goUp")                +
   " gF "   +AsC_("mainFrame")           +" gT "     +AsC_("Vomnibar.activateActiveTimers")+" gU "+AsC_("goToRoot")      +
@@ -809,6 +810,8 @@ export const availableCommands_: { readonly [key in kCName]: CommandsNS.Descript
   restoreTab: [ kBgCmd.restoreTab, kCxt.bg, 25 as 0 ],
   runKey: [ kBgCmd.runKey, kCxt.bg, 0 ],
   scrollDown: [ kFgCmd.scroll, kCxt.fg, 0 ],
+  selectScrollArea: [ kFgCmd.scroll, kCxt.fg, 1, { area: "select" } ],
+  nextScrollArea: [ kFgCmd.scroll, kCxt.fg, 1, { area: "next" } ],
   scrollFullPageDown: [ kFgCmd.scroll, kCxt.fg, 0, { view: 2 } ],
   scrollFullPageUp: [ kFgCmd.scroll, kCxt.fg, 0, { dir: -1, view: 2 } ],
   scrollLeft: [ kFgCmd.scroll, kCxt.fg, 0, { dir: -1, axis: "x" } ],

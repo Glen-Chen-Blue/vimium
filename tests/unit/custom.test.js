@@ -210,10 +210,11 @@ function defaultBindings() {
 
 test('default bindings are unique, prefix-free and avoid retired and function keys', () => {
   const bindings = defaultBindings()
-  for (const key of ['<c-e>', '<c-y>', 'gs', 'gn', '<a-n>', '<a-s-c>', '<a-v>', '<a-c>', '<a-t>', '<a-r>',
+  for (const key of ['<c-e>', '<c-y>', 'gn', '<a-n>', '<a-s-c>', '<a-v>', '<a-c>', '<a-t>', '<a-r>',
     'zH', 'zL', '[[', ']]', '<a-f>', '<a-p>', '<a-m>']) { assert.ok(!bindings.has(key), key) }
   for (const key of bindings.keys()) { assert.doesNotMatch(key, /[<-]f\d+>/i) }
   for (const [key, cmd] of Object.entries({ q: 'LinkHints.activateWithQueue', gp: 'togglePinTab', gm: 'toggleMuteTab',
+    gs: 'selectScrollArea', gS: 'nextScrollArea',
     zt: 'translateSelection', zT: 'translateInput', R: 'reloadSameDomainTabs', gt: 'Vomnibar.activateTimers', gT: 'Vomnibar.activateActiveTimers' })) {
     assert.equal(bindings.get(key)?.command_, cmd)
   }

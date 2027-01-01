@@ -280,6 +280,7 @@ const compactGroups_: {
     ["c_scrollDir", ["scrollLeft", "scrollDown", "scrollUp", "scrollRight"]],
     ["c_scrollHalf", ["scrollPageUp", "scrollPageDown"]],
     ["c_scrollEnd", ["scrollToTop", "scrollToBottom"]],
+    ["c_scrollArea", ["selectScrollArea", "nextScrollArea"]],
     ["c_urlUp", ["goUp", "goToRoot"]],
     ["c_frame", ["nextFrame", "mainFrame"]],
     ["focusInput", ["focusInput"]],
@@ -345,6 +346,8 @@ const commandGroups_: {
     , "scrollRight"
     , "scrollToTop"
     , "scrollToBottom"
+    , "selectScrollArea"
+    , "nextScrollArea"
     , "scrollToLeft", 1
     , "scrollToRight", 1
     , "scrollPageDown"

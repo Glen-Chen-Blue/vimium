@@ -474,6 +474,8 @@ interface CmdNameIds {
   restoreTab: kBgCmd.restoreTab
   runKey: kBgCmd.runKey
   scrollDown: kFgCmd.scroll
+  selectScrollArea: kFgCmd.scroll
+  nextScrollArea: kFgCmd.scroll
   scrollFullPageDown: kFgCmd.scroll
   scrollFullPageUp: kFgCmd.scroll
   scrollLeft: kFgCmd.scroll

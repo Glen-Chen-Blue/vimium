@@ -30,7 +30,7 @@ import {
   rAF_, scrollingEl_, SafeEl_not_ff_, docEl_unsafe_, NONE, frameElement_, OnDocLoaded_, GetParent_unsafe_, elFromPoint_,
   querySelector_unsafe_, getComputedStyle_, isSafeEl_, HDN, isRawStyleVisible, fullscreenEl_unsafe_, getEventPath,
   withoutToplevel_, attr_s, getSelection_, isIFrameElement, derefInDoc_, isHTML_, IsAInB_, getRootNode_mounted,
-  getEditableType_, dispatchAsync_, newEvent_, findSelectorByHost, dispatchEvent_, MayWoTopLevel
+  getEditableType_, dispatchAsync_, newEvent_, findSelectorByHost, dispatchEvent_, MayWoTopLevel, createElement_
 } from "../lib/dom_utils"
 import {
   scrollWndBy_, wndSize_, getZoom_, wdZoom_, bZoom_, isNotInViewport, prepareCrop_, boundingRect_, instantScOpt,
@@ -38,12 +38,12 @@ import {
   isSelARange, cropNotReady_, set_cropNotReady_, WithOldZoom, getViewBox_, dScale_, bScale_
 } from "../lib/rect"
 import {
-  getParentVApi, resetSelectionToDocStart, checkHidden, addElementList, ourDialogEl_, removeDialog_
+  getParentVApi, resetSelectionToDocStart, checkHidden, addElementList, ourDialogEl_, removeDialog_, addUIElement
 } from "./dom_ui"
 import { isCmdTriggered } from "./key_handler"
 import { detectUsableChild, hint_box, tryNestedFrame } from "./link_hints"
 import { setPreviousMarkPosition } from "./marks"
-import { isRepeated_, keyNames_, prevent_ } from "../lib/keyboard_utils"
+import { isRepeated_, keyNames_, prevent_, replaceOrSuppressMost_, removeHandler_, getMappedKey } from "../lib/keyboard_utils"
 import { post_, runFallbackKey } from "./port"
 
 const kSE = "scrollend"
@@ -52,6 +52,7 @@ let toggleAnimation: ((scrolling?: BOOL | /** resume */ 4) => void) | null = nul
 let maxKeyInterval = 1
 let minDelay: number
 let currentScrolling: WeakRef<SafeElement> | null = null
+let areaLocked = false
 let cachedScrollable: WeakRef<SafeElement> | null = null
 let keyIsDown = 0
 let preventPointEvents: BOOL | 2 | ScrollConsts.MinLatencyToAutoPreventHover
@@ -62,6 +63,8 @@ let isTopScrollable: -1 | 0 | 1 = 1
 
 export { currentScrolling, cachedScrollable, keyIsDown, scrolled }
 export const setNewScrolling = (el: Element | null): void => {
+  if (areaLocked) { window.removeEventListener("pointerdown", onActivate, true) }
+  areaLocked = false
   currentScrolling = OnFirefox ? weakRef_ff(el as SafeElement | null, kElRef.currentScrolling)
       : weakRef_not_ff!(SafeEl_not_ff_!(el))
   cachedScrollable = null
@@ -368,12 +371,169 @@ export const $sc: VApiTy["$"] = (element, di, amount, options): ReturnType<VApiT
     return ret
 }
 
+// Test for overflow without moving the element, even when it is already at an edge.
+const areaRect = (el: SafeElement, frame = false): Rect | null => {
+  const root = el === doc.scrollingElement
+  const x = el.clientWidth >= 48 && el.scrollWidth > el.clientWidth + 2
+  const y = el.clientHeight >= 40 && el.scrollHeight > el.clientHeight + 2
+  if (!frame && !x && !y) { return null }
+  const st = getComputedStyle_(el)
+  const allows = (value: string | null): boolean => value === "auto" || value === "scroll" || root && value === "visible"
+  if (!frame && !(x && allows(st.overflowX) || y && allows(st.overflowY))) { return null }
+  if (st.visibility !== "visible" || st.opacity === "0" || el.localName === "input") { return null }
+  const box = getBoundingClientRect_(el)
+  let l = root ? 0 : max_(0, box.left), t = root ? 0 : max_(0, box.top)
+  let r = root ? wndSize_(1) : min_(wndSize_(1), box.right), b = root ? wndSize_() : min_(wndSize_(), box.bottom)
+  // Clip nested panels to their visible scrollports before placing a label.
+  for (let p = root || st.position === "fixed" ? null : GetParent_unsafe_(el, PNType.RevealSlotAndGotoParent);
+      p && p !== doc.scrollingElement; p = GetParent_unsafe_(p, PNType.RevealSlotAndGotoParent)) {
+    const style = getComputedStyle_(p)
+    if (style.opacity === "0") { return null }
+    if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+      const clip = getBoundingClientRect_(p)
+      if (style.overflowX !== "visible") { l = max_(l, clip.left); r = min_(r, clip.right) }
+      if (style.overflowY !== "visible") { t = max_(t, clip.top); b = min_(b, clip.bottom) }
+    }
+    if (style.position === "fixed") { break }
+  }
+  if (r - l < 48 || b - t < 40) { return null }
+  const scope = getRootNode_mounted(el) as Document | ShadowRoot
+  for (const [px, py] of [[0.5, 0.5], [0.1, 0.1], [0.9, 0.9], [0.1, 0.9], [0.9, 0.1]]) {
+    const hit = scope.elementFromPoint(l + px * (r - l), t + py * (b - t))
+    if (hit && isSafeEl_(hit) && IsAInB_(hit, el)) {
+      const modal = hit.closest!("dialog:modal, [popover]:popover-open")
+      if (!modal || modal.contains(el)) { return { l, t, r, b } }
+    }
+  }
+  return null
+}
+
+const makeAreaSelection = (el: SafeElement, child?: ScrollArea) => (): void => {
+  scrollTick(2)
+  setNewScrolling(el)
+  areaLocked = true
+  window.addEventListener("pointerdown", onActivate, true)
+  if (child) { child.choose() }
+}
+
+export const collectScrollAreas = (): ScrollArea[] => {
+  const areas: ScrollArea[] = [], current = derefInDoc_(currentScrolling)
+  const scan = (scope: Document | ShadowRoot): void => {
+    const nodes = scope.querySelectorAll("*")
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i]
+      if (!isSafeEl_(el)) { continue }
+      if (el.shadowRoot) { scan(el.shadowRoot as ShadowRoot) }
+      const frame = isIFrameElement(el), rect = areaRect(el, frame)
+      if (!rect) { continue }
+      if (frame) {
+        const api = detectUsableChild(el)
+        if (!api) { continue }
+        const box = getBoundingClientRect_(el), left = box.left + el.clientLeft, top = box.top + el.clientTop
+        for (const child of api.m()) {
+          const l = max_(rect.l, left + child.l), r = min_(rect.r, left + child.r)
+          const t = max_(rect.t, top + child.t), b = min_(rect.b, top + child.b)
+          if (r - l >= 48 && b - t >= 40) {
+            areas.push({ l, t, r, b, active: current === el && child.active,
+              choose: makeAreaSelection(el, child) })
+          }
+        }
+      } else {
+        areas.push({ ...rect, active: !!current && IsAInB_(current, el), choose: makeAreaSelection(el) })
+      }
+    }
+  }
+  scan(doc)
+  return areas
+}
+
+let areaFlash: HTMLElement | null = null
+const pickScrollArea = (cycle: boolean): void => {
+  const areas = collectScrollAreas()
+  if (!areas.length) {
+    vApi.h(kTip.raw, 1200, chrome.i18n.getMessage("lang1") === "zh_TW" ? "沒有可捲動的區域" : "No scroll areas")
+    return
+  }
+  const layer = createElement_("div"), chars = Lower(fgCache.c).split("").filter((c, i, all) => all.indexOf(c) === i)
+  const positions: number[][] = []
+  if (chars.length < 2) { chars.splice(0, chars.length, "a", "s") }
+  const draw = (area: Rect, label: string): HTMLElement => {
+    const box = createElement_("div")
+    box.style.cssText = `position:fixed;pointer-events:none;box-sizing:border-box;left:${area.l}px;top:${area.t}px;`
+        + `width:${area.r - area.l}px;height:${area.b - area.t}px;border:3px solid #238aff;box-shadow:inset 0 0 0 1px white;`
+    if (label) {
+      const badge = createElement_("span")
+      let left = area.l + 6, top = area.t + 6
+      const step = 22 + label.length * 10
+      for (let i = 0; i < positions.length; i++) {
+        if (abs_(positions[i][0] - left) >= step || abs_(positions[i][1] - top) >= 26) { continue }
+        left += step
+        if (left + step > area.r) { left = area.l + 6; top += 26 }
+        if (top + 26 > area.b) { break }
+        i = -1
+      }
+      positions.push([left, top])
+      badge.style.cssText = `position:absolute;left:${left - area.l}px;top:${top - area.t}px;background:#ffe568;color:#161616;`
+          + "border:1px solid #302800;border-radius:4px;padding:2px 6px;font:bold 15px/18px monospace;text-transform:uppercase"
+      badge.textContent = label
+      box.appendChild(badge)
+    }
+    layer.appendChild(box)
+    return box
+  }
+  const choose = (area: ScrollArea): void => {
+    area.choose()
+    const box = areaFlash = draw(area, "")
+    addUIElement(box, AdjustType.DEFAULT)
+    timeout_(() => { box.remove(); if (areaFlash === box) { areaFlash = null } }, 500)
+  }
+  areaFlash?.remove()
+  if (cycle) {
+    let index = areas.length - 1
+    while (index >= 0 && !areas[index].active) { index-- }
+    return choose(areas[(index + 1) % areas.length])
+  }
+  let prefix = "", width = 1
+  while (chars.length ** width < areas.length) { width++ }
+  const hints = areas.map((area, index) => {
+    let label = ""
+    while (label.length < width) {
+      label = chars[index % chars.length] + label
+      index = index / chars.length | 0
+    }
+    return { area, label, box: draw(area, label) }
+  })
+  addUIElement(layer, AdjustType.DEFAULT)
+  const cancel = (): void => {
+    layer.remove()
+    removeHandler_(kHandler.scrollArea)
+    window.removeEventListener("blur", cancel)
+    window.removeEventListener("pointerdown", cancel, true)
+  }
+  window.addEventListener("blur", cancel)
+  window.addEventListener("pointerdown", cancel, true)
+  replaceOrSuppressMost_(kHandler.scrollArea, event => {
+    const key = Lower(getMappedKey(event, kModeId.Link))
+    if (!key || isRepeated_(event)) { return HandlerResult.Prevent }
+    prefix += key
+    const matches = hints.filter(hint => hint.label.startsWith(prefix))
+    if (!matches.length || prefix.length === width) {
+      cancel()
+      if (matches.length) { choose(matches[0].area) }
+    } else {
+      for (const hint of hints) { if (!hint.label.startsWith(prefix)) { hint.box.remove() } }
+    }
+    return HandlerResult.Prevent
+  })
+}
+
 export const activate = (options: CmdOptions[kFgCmd.scroll] & SafeObject, count: number): void => {
     if (options.$c == null) {
       options.$c = isCmdTriggered
     }
     if (checkHidden(kFgCmd.scroll, options, count)) { return }
-    if (tryNestedFrame(kFgCmd.scroll, options, count)) { return }
+    if (options.area) { return pickScrollArea(options.area === "next") }
+    if (!areaLocked && tryNestedFrame(kFgCmd.scroll, options, count)) { return }
     const di: ScrollByY = options.axis === "x" ? 0 : 1, oriCount = count,
     dest = options.dest;
     let fromMax = dest === "max";
@@ -411,7 +571,8 @@ export const executeScroll: VApiTy["c"] = function (di: ScrollByY, amount0: numb
     let core: ReturnType<typeof getParentVApi> | false
     {
       const childFrame = (visitor ||= {v: joined, n: 0}, !visitorDi) && derefInDoc_(currentScrolling)
-      core = childFrame && isIFrameElement(childFrame) && detectUsableChild(childFrame)
+      core = childFrame && isIFrameElement(childFrame) && (!areaLocked || !!areaRect(childFrame, true))
+          && detectUsableChild(childFrame)
       if (core) {
         callOtherFrame(0)
         return
@@ -431,7 +592,7 @@ export const executeScroll: VApiTy["c"] = function (di: ScrollByY, amount0: numb
             : options.evenIf != null ? (options.evenIf & kHidden.OverflowHidden) as 0 | 2 : null)
         , options && options.scrollable)
     const elementIsTop = element === scrollingTop
-    const mayUpperFrame = !isTop && elementIsTop && element && !fullscreenEl_unsafe_()
+    const mayUpperFrame = !areaLocked && !isTop && elementIsTop && element && !fullscreenEl_unsafe_()
     let viewSize: number | undefined, toDoInSelf: BOOL = 1,
     amount = elementIsTop && isTopScrollable < 1 ? 0 : !factor ?
         (!di && amount0 && element && dimSize_(element, kDim.scrollW)
@@ -568,7 +729,11 @@ const findScrollable = (di: ScrollByY, amount: number, outer: number
 
     const selectFirstType = (evenOverflowHidden != null ? evenOverflowHidden : isTop || injector)
         ? (di + 2) as 2 | 3 : di
-    const activeEl: SafeElement | null | undefined = derefInDoc_(currentScrolling) || null
+    let activeEl = derefInDoc_(currentScrolling) || null
+    if (areaLocked && !outer && !scrollable) {
+      if (activeEl && areaRect(activeEl)) { return activeEl }
+      setNewScrolling(activeEl = null)
+    }
     const lastCachedScrolled = derefInDoc_(cachedScrollable)
     const fullscreen = fullscreenEl_unsafe_(), top: Element | null = fullscreen || scrollingTop, body = doc.body
     const selectAncestor = (): void => {
@@ -626,6 +791,7 @@ export const getPixelScaleToScroll = (): void => {
 }
 
 const checkCurrent = (el: SafeElement | null): void => {
+  if (areaLocked) { return }
   const cur = derefInDoc_(currentScrolling)
   if (el && (!cur || cur !== el && !(IsAInB_(cur, el) && !isNotInViewport(cur)))) {
     const last = derefInDoc_(cachedScrollable)

@@ -19,7 +19,7 @@ import {
 import { grabBackFocus } from "./insert"
 import { currentKeys, inheritKeyMappings, keyFSM, mapKeyTypes, mappedKeys } from "./key_handler"
 import { coreHints } from "./link_hints"
-import { executeScroll, scrollTick, $sc, keyIsDown as scroll_keyIsDown } from "./scroller"
+import { executeScroll, scrollTick, $sc, keyIsDown as scroll_keyIsDown, collectScrollAreas } from "./scroller"
 import { find_box, find_input } from "./mode_find"
 import { filterTextToGoNext, jumpToNextLink } from "./pagination"
 import { set_needToRetryParentClickable, focusAndRun } from "./request_handlers"
@@ -78,7 +78,7 @@ set_safeDestroy(((silent): void => {
 set_vApi(VApi = {
   a: setupKeydownEvents, b: coreHints, c: executeScroll, d: safeDestroy, e: null, f: focusAndRun, g: filterTextToGoNext,
   h: hudTip, i: OnFirefox ? wndSize_ : 0 as never, j: jumpToNextLink, k: scrollTick, l: learnCSS, n: 0 as never as null,
-  p: post_, q: requestHandlers[kBgReq.refreshPort],
+  m: collectScrollAreas, p: post_, q: requestHandlers[kBgReq.refreshPort],
   r: isAsContent as false || [send_, safePost, (task: 0 | 1 | 2, arg?: string | ElementSet | VTransType): any => {
     task < 1 ? (arg = currentKeys, /*#__NOINLINE__*/ esc!(HandlerResult.Nothing))
       : task < 2 ? set_clickable_(arg as ElementSet)

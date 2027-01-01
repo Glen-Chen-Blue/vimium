@@ -195,7 +195,14 @@ declare namespace ContentNS {
 
 interface FrameVisitor { v: { a: VApiTy | 0 }, n: number }
 
+interface ScrollArea extends Rect {
+  active: boolean
+  choose(): void
+}
+
 interface VApiTy extends Frames.BaseVApi {
+  /** Visible scroll targets in this frame, in viewport coordinates. */
+  m(): ScrollArea[]
   /** KeydownCacheArray */ a: {
     (this: void, srcCacheArray: KeydownCacheArray): boolean
     (this: void): KeydownCacheArray
