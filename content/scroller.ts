@@ -457,9 +457,19 @@ const pickScrollArea = (cycle: boolean): void => {
   const layer = createElement_("div"), chars = Lower(fgCache.c).split("").filter((c, i, all) => all.indexOf(c) === i)
   const positions: number[][] = []
   if (chars.length < 2) { chars.splice(0, chars.length, "a", "s") }
+  // A page header can tie the maximum z-index, and dialogs paint above it.
+  // Keep both labels and the selection flash in a non-interactive top layer.
+  const showLayer = (): void => {
+    layer.style.cssText = "position:fixed;inset:0;margin:0;padding:0;border:0;width:auto;height:auto;"
+        + "background:transparent;pointer-events:none;overflow:visible"
+    const overlay = layer as HTMLDivElement & PopoverElement
+    overlay.popover = "manual"
+    addUIElement(layer, AdjustType.MustAdjust)
+    overlay.showPopover()
+  }
   const draw = (area: Rect, label: string): HTMLElement => {
     const box = createElement_("div")
-    box.style.cssText = `position:fixed;pointer-events:none;box-sizing:border-box;left:${area.l}px;top:${area.t}px;`
+    box.style.cssText = `position:absolute;pointer-events:none;box-sizing:border-box;left:${area.l}px;top:${area.t}px;`
         + `width:${area.r - area.l}px;height:${area.b - area.t}px;border:3px solid #238aff;box-shadow:inset 0 0 0 1px white;`
     if (label) {
       const badge = createElement_("span")
@@ -473,7 +483,7 @@ const pickScrollArea = (cycle: boolean): void => {
         i = -1
       }
       positions.push([left, top])
-      badge.style.cssText = `position:absolute;left:${left - area.l}px;top:${top - area.t}px;background:#ffe568;color:#161616;`
+      badge.style.cssText = `position:absolute;z-index:1;left:${left - area.l}px;top:${top - area.t}px;background:#ffe568;color:#161616;`
           + "border:1px solid #302800;border-radius:4px;padding:2px 6px;font:bold 15px/18px monospace;text-transform:uppercase"
       badge.textContent = label
       box.appendChild(badge)
@@ -483,9 +493,11 @@ const pickScrollArea = (cycle: boolean): void => {
   }
   const choose = (area: ScrollArea): void => {
     area.choose()
-    const box = areaFlash = draw(area, "")
-    addUIElement(box, AdjustType.DEFAULT)
-    timeout_(() => { box.remove(); if (areaFlash === box) { areaFlash = null } }, 500)
+    layer.textContent = ""
+    draw(area, "")
+    showLayer()
+    areaFlash = layer
+    timeout_(() => { layer.remove(); if (areaFlash === layer) { areaFlash = null } }, 500)
   }
   areaFlash?.remove()
   if (cycle) {
@@ -503,7 +515,7 @@ const pickScrollArea = (cycle: boolean): void => {
     }
     return { area, label, box: draw(area, label) }
   })
-  addUIElement(layer, AdjustType.DEFAULT)
+  showLayer()
   const cancel = (): void => {
     layer.remove()
     removeHandler_(kHandler.scrollArea)
