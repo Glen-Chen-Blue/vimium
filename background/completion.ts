@@ -59,7 +59,7 @@ if (OnChrome && browser_.tabGroups) {
   })
 }
 
-let tabFilters: string[] = []
+let tabFilters: string[] = [], chronological = false
 interface Completer {
   filter_ (query: CompletersNS.QueryStatus, index: number): void;
 }
@@ -206,6 +206,21 @@ historyEngine = {
     if ((!queryTerms.length && otherFlags & CompletersNS.QueryFlags.NoSessions)
         || !(allExpectedTypes & SugType.kHistory)) { return Completers.next_([], SugType.kHistory) }
     const history = historyCache_.history_, someQuery = queryTerms.length > 0
+    if (chronological) {
+      if (!history) {
+        if (HistoryManager_.loadingTimer_) {
+          clearTimeout(HistoryManager_.loadingTimer_)
+          HistoryManager_.loadingTimer_ = 0
+        }
+        HistoryManager_.use_(() => { if (!query.o) { historyEngine.recent_() } })
+      } else {
+        if (!someQuery && (historyCache_.updateCount_ > 10 || historyCache_.toRefreshCount_ > 0)) {
+          HistoryManager_.refreshInfo_()
+        }
+        historyEngine.recent_()
+      }
+      return
+    }
     if (history) {
       if (someQuery) {
         historyEngine.performSearch_()
@@ -242,6 +257,22 @@ historyEngine = {
     } else {
       getRecentSessions_(offset + maxResults, showThoseInBlocklist, historyEngine.loadSessions_.bind(null, query))
     }
+  },
+  recent_ (): void {
+    // Chrome's history cache has one entry per URL. Keep its URL index intact.
+    const history = MatchCacheManager_.current_?.history_ || historyCache_.history_!
+    const matches = history.filter(item => (showThoseInBlocklist || item.visible_)
+        && (!queryTerms.length || match2_(item.t, item.title_)))
+    if (MatchCacheManager_.newMatch_) { MatchCacheManager_.newMatch_.history_ = matches }
+    matches.sort((a, b) => b.time_ - a.time_ || (a.u < b.u ? -1 : a.u > b.u ? 1 : 0))
+    matchedTotal += matches.length
+    const page = matches.slice(offset, offset + maxResults)
+    offset = 0
+    Completers.next_(page.map(item => {
+      const sug = new Suggestion("history", item.u, item.t, item.title_, get2ndArg, 1)
+      sug.visit = item.time_
+      return sug
+    }), SugType.kHistory)
   },
   performSearch_ (): void {
     const firstTerm = queryTerms.length === 1 ? queryTerms[0] : "",
@@ -735,7 +766,7 @@ searchEngine = {
       }
       keyword = rawQuery.slice(1).trimLeft();
       showThoseInBlocklist = !omniBlockList_ || showThoseInBlocklist || BlockListFilter_.IsExpectingHidden_([keyword])
-      if (offset) {
+      if (offset && !chronological) {
         offset--
         return Completers.next_([], SugType.search)
       }
@@ -747,12 +778,15 @@ searchEngine = {
     if (failIfNull) {
       if (!pattern) { return true; }
     } else if (!pattern && !keyword.startsWith("vimium://")) {
+      if (chronological && q.length) {
+        return Completers.next_([searchEngine.makeUrlSuggestion_(rawQuery, searchEngines_.map.get("~"))], SugType.search)
+      }
       if (matchType === MatchType.plain && q.length <= 1) {
         matchType = q.length ? SearchKeywords_.isPrefix_() ? MatchType.searching_ : MatchType.plain : MatchType.reset
       }
       return Completers.next_([], SugType.search);
     } else {
-      if (pattern && rawMore) {
+      if (pattern && rawMore && !chronological) {
         q.push(rawMore); offset = 0;
         rawQuery += " " + rawMore
         rawMore = ""
@@ -761,7 +795,8 @@ searchEngine = {
       q.length > 1 || (matchType = MatchType.reset);
     }
     if (q.length > 1 && pattern) {
-      q.shift();
+      if (chronological) { q = q.slice(1) }
+      else { q.shift() }
       if (rawQuery.length > Consts.MaxCharsInQuery) {
         q = rawQuery.split(" ");
         q.shift();
@@ -959,6 +994,14 @@ Completers = {
   next_ (newSugs: Suggestion[], type: Exclude<SugType, SugType.Empty>): void {
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
     let arr: typeof Completers.suggestions_ = Completers.suggestions_!, num = newSugs.length;
+    if (chronological && type === SugType.search && offset && num) {
+      // Count the search action once, even when paging past it.
+      const skipped = Math.min(offset, num)
+      matchedTotal += skipped
+      offset -= skipped
+      newSugs = newSugs.slice(skipped)
+      num -= skipped
+    }
     if (num > 0) {
       Completers.sugTypes_ |= type;
       Completers.suggestions_ = arr.length === 0 ? newSugs : arr.concat(newSugs);
@@ -1027,14 +1070,13 @@ Completers = {
   getOffset_ (this: void): void {
     let str = rawQuery, ind: number, i: number;
     offset = 0; rawMore = "";
-    if (str.length === 0 || (ind = (str = str.slice(-5)).lastIndexOf("+")) < 0
+    if (str.length === 0 || (ind = str.lastIndexOf("+")) < 0 || str.length - ind > 5
       || ind !== 0 && str.charCodeAt(ind - 1) !== kCharCode.space
     ) {
       return;
     }
     str = str.slice(ind);
-    ind = rawQuery.length - str.length;
-    if ((i = parseInt(str, 10)) >= 0 && "+" + i === str && i <= (ind > 0 ? 100 : 200)) {
+    if ((i = parseInt(str, 10)) >= 0 && "+" + i === str && i <= 2500) {
       offset = i;
     } else if (str !== "+") {
       return;
@@ -1246,6 +1288,7 @@ knownCs = {
   domain: [SugType.domain as never, domainEngine] as CompleterList,
   group: [SugType.tabGroup as never, tabGroupEngine] as CompleterList,
   history: [SugType.kHistory as never, historyEngine] as CompleterList,
+  recent: [(SugType.search | SugType.kHistory) as never, searchEngine, historyEngine] as CompleterList,
   omni: [SugType.Full as never, searchEngine, domainEngine, historyEngine, bookmarkEngine, tabEngine] as CompleterList,
   search: [SugType.search as never, searchEngine] as CompleterList,
   tab: [SugType.tab as never, tabEngine] as CompleterList,
@@ -1338,6 +1381,11 @@ Completion_.filter_ = (query: string, options: CompletersNS.FullOptions, callbac
             && !(<RegExpOne> /\uff1a([^\/\d]|\d[^\0-\xff])/).test(str)
       }
     }
+    if (arr === knownCs.omni && !isForAddressBar && !rawMode && options.o === "omni" && !options.e) {
+      arr = knownCs.recent
+    }
+    chronological = arr === knownCs.recent || arr === knownCs.history && !isForAddressBar
+    if (chronological) { expectedTypes = SugType.Full }
     tabFilters = []
     if (arr === knownCs.tab) {
       queryTerms = queryTerms.filter(term => {
@@ -1350,7 +1398,7 @@ Completion_.filter_ = (query: string, options: CompletersNS.FullOptions, callbac
     showThoseInBlocklist = !omniBlockList_
         || !(otherFlags & CompletersNS.QueryFlags.NeverMasked) && BlockListFilter_.IsExpectingHidden_(queryTerms)
     allExpectedTypes = expectedTypes & allowedEngines
-    autoSelect = arr.length === 2
+    autoSelect = chronological || arr.length === 2
     if (rawQuery) {
       rawComponents |= CompletersNS.QComponent.query
     }

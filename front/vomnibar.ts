@@ -193,7 +193,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   lastParsed_: "",
   completions_: null as never as SuggestionE[],
   total_: 0,
-  maxPageNum_: Math.min(Math.max(3, (window.VomnibarMaxPageNum! | 0) || 10), 100),
+  maxPageNum_: Math.min(Math.max(3, (window.VomnibarMaxPageNum! | 0) || 100), 100),
   isEditing_: false,
   isInputComposing_: null as [left: number, right: number] | null,
   baseHttps_: null as [boolean, string] | null,
@@ -340,7 +340,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
   },
   reset_ (input: string, start?: number, end?: number): void {
     const a = Vomnibar_;
-    (<RegExpOne> /^\+\d\d?$/).test(input.trim()) && (start = end = 0, input = " " + input.trim())
+    (<RegExpOne> /^\+\d{1,4}$/).test(input.trim()) && (start = end = 0, input = " " + input.trim())
     a.inputText_ = input;
     a.useInput_ = a.showing_ = false;
     a.isHttps_ = a.baseHttps_;
@@ -759,8 +759,8 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
             : AllowedActions.nothing
       } else if (key === "c-v" && Build.OS & kBOS.MAC && (Build.OS === kBOS.MAC as number || !a.os_)) {
         action = AllowedActions.pastePlain
-      } else if (key === "c-d" && (!(Build.OS & kBOS.MAC) || Build.OS !== kBOS.MAC as number && a.os_)) {
-        return a.onWordAction_(kCharCode.D - kCharCode.maxNotAlphabet)
+      } else if (!event.isComposing && (key === "c-u" || key === "c-d")) {
+        action = key === "c-u" ? AllowedActions.pageup : AllowedActions.pagedown
       } else if (key.includes("s-")) {
         action = char === kChar.f ? AllowedActions.pagedown : char === kChar.b ? AllowedActions.pageup
           : char === kChar.v ? AllowedActions.pastePlain : AllowedActions.nothing;
@@ -950,10 +950,10 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
       input.scrollLeft = Math.min(Math.max(0, curPos < focusPos + 4 ? focusPos + 40 : focusPos + cw - 40), sw - cw)
     }
   },
-  _pageNumRe: <RegExpOne> /(?:^|\s)(\+\d{0,2})$/,
+  _pageNumRe: <RegExpOne> /(?:^|\s)(\+\d{0,4})$/,
   goPage_ (dirOrNum: boolean | number): void {
     const a = Vomnibar_;
-    if (a.isSearchOnTop_) { return; }
+    if (a.isSearchOnTop_ && !a.completions_.some(item => item.e === "history")) { return; }
     const len = a.completions_.length, n = a.mode_.r;
     let delta = +dirOrNum || -1,
     str = (a.isSelOriginal_ || a.selection_ < 0 ? a.input_.value : a.inputText_).trimRight();
@@ -963,7 +963,8 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     else if (len < (len && a.completions_[0].e !== "tab" ? n : 3)) { return; }
 
     const dest = Math.min(Math.max(0, i + delta), a.maxPageNum_ * n - n);
-    if (delta > 0 && (dest === i || dest >= a.total_ && a.total_ > 0)) { return; }
+    if (dest === i) { return }
+    if (delta > 0 && dest >= a.total_ && a.total_ > 0) { return; }
     if (arr) { str = str.slice(0, -arr[0].length); }
     str = str.trimRight();
     i = Math.min(a.input_.selectionEnd, str.length);
@@ -1843,7 +1844,7 @@ var VCID_: string | undefined = VCID_ || "", VHost_: string | undefined = VHost_
     // not set .formatted, so that convertToUrl is always called with Urls.WorkType.EvenAffectStatus
     VPort_.post_(req)
     if (reuse === ReuseType.newBg && Vomnibar_.isActive_
-        && (!Vomnibar_.lastQuery_ || (<RegExpOne> /^\+\d{0,2}$/).exec(Vomnibar_.lastQuery_))) {
+        && (!Vomnibar_.lastQuery_ || (<RegExpOne> /^\+\d{0,4}$/).exec(Vomnibar_.lastQuery_))) {
       return Vomnibar_.refresh_();
     }
   },
@@ -1917,7 +1918,7 @@ VUtils_ = {
                   : index >= altChars.length * altChars.length ? ""
                   : altChars[((index / altChars.length) | 0) % altChars.length] + altChars[index % altChars.length]
                 : index < 9 || Vomnibar_.maxMatches_ > 10 ? index + 1 + "" : "0"
-              : id === 4 ? Vomnibar_.showTime_ ? VUtils_.timeStr_(val.visit) : ""
+              : id === 4 ? Vomnibar_.showTime_ || val.e === "history" ? VUtils_.timeStr_(val.visit) : ""
               : id === 5 ? index + 1 + ""
               : ""
         }
@@ -2071,7 +2072,7 @@ VUtils_ = {
       }
       if (unit === -1) {
         str = kJustNow
-      } else if (Vomnibar_.showTime_ < 3
+      } else if (Vomnibar_.showTime_ > 0 && Vomnibar_.showTime_ < 3
           || (Build.BTypes & ~BrowserType.ChromeOrFirefox
               || Build.BTypes & BrowserType.Chrome  && Build.MinCVer  < BrowserVer.MinEnsured$Intl$$RelativeTimeFormat
               || Build.BTypes & BrowserType.Firefox && Build.MinFFVer < FirefoxBrowserVer.Min$Intl$$RelativeTimeFormat
@@ -2132,7 +2133,7 @@ VUtils_ = {
         if (!relativeFormatter) {
           relativeFormatter = new cls!(destLang, {localeMatcher: "best fit", numeric: "auto", style: "long"})
         }
-        str = relativeFormatter.format((Math.round((unit < 5 ? d : d / 365.25 + 0.25)) || 1
+        str = relativeFormatter.format((Math.round(unit < 5 ? d : d / (unit === 5 ? 30.44 : 365.25)) || 1
             ) * (negPos > 0 ? -1 : 1), kUnits[unit === 4 ? 3 : unit])
         str = isZh ? str.replace("\u79d2\u949f", "\u79d2") : str
       }

@@ -149,6 +149,44 @@ test('PDF navigation respects scope, native fallback, settings and newer navigat
   assert.equal(updates[1][1], 'chrome-extension://test/pages/pdf.html#file:///test.pdf')
 })
 
+test('history pages use last visit, keep all keywords and count the search action only once', () => {
+  const history = Array.from({ length: 113 }, (_, i) => ({ u: `https://github.test/${i}`,
+    t: `github.test/${i}`, title_: 'vimium', time_: i + 1, visible_: i !== 110 }))
+  history.push({ u: 'https://other.test', t: 'other.test', title_: 'vimium', time_: 200, visible_: true })
+  const Completion_ = {}, noop = () => {}
+  let terms
+  load('completion', { Completion_, historyCache_: { history_: history }, omniBlockList_: 'hidden',
+    BlockListFilter_: { IsExpectingHidden_: () => false }, spacesRe_: /\s+/g,
+    MatchCacheManager_: { update_: noop }, RegExpCache_: { buildParts_: noop },
+    setupQueryTerms: q => { terms = q }, match2_: (url, title) => terms.every(t => (url + ' ' + title).includes(t)),
+    searchEngines_: { map: new Map([['github', { name_: 'GitHub', url_: 'https://github.com' }]]) },
+    createSearch_: q => ({ url_: 'https://github.com/' + q.join('+'), indexes_: [] }),
+    convertToUrl_: s => s, DecodeURLPart_: s => s, IsURLHttp_: () => 8, highlight: s => s,
+    escapeText_: s => s, shortenUrl: s => s, cutTitle: s => s,
+    get2ndArg: (_, score) => score, prepareHTML_: noop, clearTabsInNormal_: noop,
+    sync_timeAgo_: noop, sync_maxScoreP_: noop, TimeEnums: {}, RankingEnums: {} }, {
+    CompletersNS: { MatchType: { plain: 0, reset: -1 }, QComponent: { offset: 4 }, QueryFlags: {},
+      SugType: { kHistory: 2, search: 8, Full: 255, Empty: 0 } },
+    kBOS: {}, kCharCode: { space: 32 }, Urls: { WorkType: {}, Type: {} }, Consts: { MaxCharsInQuery: 200 } })
+  function page(q) {
+    let result
+    Completion_.filter_(q, { o: 'omni', r: 10, f: 0 }, (rows, _, m, s, count) => {
+      result = { urls: Array.from(rows, row => row.u), count }
+    })
+    return result
+  }
+  assert.equal(page('').urls[0], 'https://other.test')
+  const expected = history.slice(0, -1).filter(i => i.visible_).reverse().map(i => i.u)
+  assert.deepEqual(page(':h github vimium').urls, expected.slice(0, 10))
+  const urls = []
+  for (let i = 0; i <= 110; i += 10) {
+    const result = page('github vimium' + (i ? ` +${i}` : ''))
+    assert.equal(result.count, expected.length + 1)
+    urls.push(...result.urls)
+  }
+  assert.deepEqual(urls, ['https://github.com/vimium', ...expected])
+})
+
 function defaultBindings() {
   const source = readFileSync('background/key_mappings.ts', 'utf8')
   const file = ts.createSourceFile('keys.ts', source, ts.ScriptTarget.Latest, true)

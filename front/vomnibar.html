@@ -33,6 +33,7 @@ margin:1.5px 4px 0 0;padding-right:20px;width:16px;vertical-align:top;}
 .tab,.math{stroke:#999;stroke:var(--vc-c,#999);stroke-width:4;fill:none;}
 .no-favicon .icon{margin-right:-16px;background:none !important;}
 .label,.time{color:#999;display:inline-block;font-size:14px;font-weight:normal;}
+.time{float:right;}.time:hover{color:currentColor}
 .undo{font-family:sans-serif,STIXGeneral;}
 .bottom{height:18px;line-height:14px;margin-left:20px;overflow:hidden;}
 a{color:#3b517d;cursor:default;font:14px/18px "Helvetica Neue",Arial,sans-serif;text-decoration:none;}
@@ -73,7 +74,6 @@ body::after{content:"";}
 .p{border-color:#1b3355;}.item.s{background-color:#1b3355;}
 .top,match{color:#c4c4c4;}a{color:#97aace;}
 </style>
-	<style id="time">.time{float:right;}.time:hover{color:currentColor}</style>
 	<style id="filtered">
 body::after{content:"";}body{box-shadow:none;}
 #toolbar{opacity:0;}#bar{background:#ccc}.has-dark>#bar{background:#0e0e0e}
@@ -96,9 +96,9 @@ body::after{content:"";}body{box-shadow:none;}
 	<script type="text/x-template" id="template">
 	<div class="item" data-alt-index="{{altIndex}}">
 		<div class="top">
-			<svg class="icon{{level}}{{favIcon}}" viewBox="0 0 64 64">
+			{{time}}<svg class="icon{{level}}{{favIcon}}" viewBox="0 0 64 64">
 				<path class="{{typeIcon}}"></path>
-			</svg><span class="title">{{title}}</span>{{label}}{{time}}
+			</svg><span class="title">{{title}}</span>{{label}}
 		</div>
 		<div class="bottom">
 			<a>{{textSplit}}</a>
