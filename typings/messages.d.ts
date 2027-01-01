@@ -256,7 +256,7 @@ declare const enum kBgCmd {
 declare const enum kFgCmd {
   callTee, findMode, linkHints, marks, scroll, visualMode, vomnibar, insertMode, toggle,
   passNextKey, goNext, autoOpen, focusInput, editText, scrollSelect, toggleStyle, dispatchEventCmd, showHelpDialog,
-  framesGoBack, goToMark,
+  framesGoBack, goToMark, translate,
   END, ENDS = "END",
 }
 
@@ -467,6 +467,7 @@ interface CmdOptions {
     /** normalize text */ n: boolean
     /** manually scrolling */ u: boolean | BOOL
   } & Req.FallbackOptions
+  [kFgCmd.translate]: { manual?: boolean }
   [kFgCmd.autoOpen]: {
     /** for autoOpen */
     o?: 1;

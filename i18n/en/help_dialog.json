@@ -1,4 +1,8 @@
 {
+  "c_translate": "Translate selection / type text",
+  "translateSelection": "Translate selection",
+  "translateInput": "Type text to translate",
+  "translationGuide": "Visual mode: zt translates the selection. Click the source, e to append or i to replace all. Ctrl+Enter translates. Esc leaves the editor or closes the panel.\ny copies, s / S reads the source / result, Enter opens Google Translate.",
   "cmdList": "List of Commands",
   "tipClickToCopy": "Tip: Click a command name to copy it to the clipboard.",
   "cmdParams": " (use *)",

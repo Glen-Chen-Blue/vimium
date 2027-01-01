@@ -26,6 +26,10 @@ for (const lang of ['en', 'zh_TW']) {
   }
 }
 const manifest = JSON.parse(Buffer.from(archive['manifest.json']).toString())
+if (!manifest.permissions.includes('contextMenus') || !archive['background/translate.js'] ||
+    !Buffer.from(archive[manifest.background.service_worker]).includes('./translate.js')) {
+  throw new Error('Missing translation worker or context menu permission')
+}
 if (manifest.manifest_version !== 3 || manifest.minimum_chrome_version !== '121' || manifest.default_locale !== 'en') {
   throw new Error('Expected Chrome 121 MV3 with English fallback')
 }

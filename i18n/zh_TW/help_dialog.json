@@ -1,4 +1,8 @@
 {
+  "c_translate": "翻譯選取文字／手動輸入",
+  "translateSelection": "翻譯選取文字",
+  "translateInput": "手動輸入翻譯",
+  "translationGuide": "Visual 模式按 zt 翻譯。點原文編輯，e 移至末尾、i 全選取代。Ctrl+Enter 翻譯，Esc 離開編輯或關閉面板。\ny 複製、s / S 朗讀原文／譯文、Enter 開啟 Google 翻譯。",
   "cmdList": "全部命令",
   "tipClickToCopy": "提示：點擊命令名稱即可複製到剪貼簿。",
   "cmdParams": "（參數：*）",

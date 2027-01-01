@@ -1,4 +1,5 @@
 {
+  "translateSelection": { "message": "Translate selection with Google" },
   "createTab_s": { "message": "Create new tab" },
   "goBack_s": { "message": "Go back in history" },
   "goForward_s": { "message": "Go forward in history" },

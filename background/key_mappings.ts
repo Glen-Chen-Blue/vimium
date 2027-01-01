@@ -614,6 +614,7 @@ const defaultKeyMappings_: string =
   " d "    +AsC_("scrollPageDown")      +" f "      +AsC_("LinkHints.activate")  +
   " G "    +AsC_("scrollToBottom")      +" gf "     +AsC_("nextFrame")           +
   " gg "   +AsC_("scrollToTop")         +" gi "     +AsC_("focusInput")          +
+  " zt " +AsC_("translateSelection")+" zT " +AsC_("translateInput") +
   " gt "   +AsC_("Vomnibar.activateTimers")+" gu "  +AsC_("goUp")                +
   " gF "   +AsC_("mainFrame")           +" gT "     +AsC_("Vomnibar.activateActiveTimers")+" gU "+AsC_("goToRoot")      +
   " g0 "   +AsC_("firstTab")            +" g$ "     +AsC_("lastTab")         +" h "      +AsC_("scrollLeft")          +
@@ -719,6 +720,8 @@ export const availableCommands_: { readonly [key in kCName]: CommandsNS.Descript
   "Vomnibar.activateUrlInNewTab": [ kBgCmd.showVomnibar, kCxt.bg, 0, { url: true, newtab: 1 } ],
   addBookmark: [ kBgCmd.addBookmark, kCxt.bg, /* 20 in all_commands.ts */ 0 ],
   autoCopy: [ kFgCmd.autoOpen, kCxt.fg, 1, { copy: true } ],
+  translateSelection: [ kFgCmd.translate, kCxt.fg, 1 ],
+  translateInput: [ kFgCmd.translate, kCxt.fg, 1, { manual: true } ],
   autoOpen: [ kFgCmd.autoOpen, kCxt.fg, 1, { o: 1 } ],
   blank: [ kBgCmd.blank, kCxt.bg, 0 ],
   captureTab: [ kBgCmd.captureTab, kCxt.bg, 1 ],
@@ -892,7 +895,7 @@ export const visualKeys_: VisualModeNS.KeyMap = {
     /* same as b */ B: VisualAction.word | VisualAction.dec,
     G: VisualAction.documentBoundary | VisualAction.inc, gg: VisualAction.documentBoundary | VisualAction.dec,
 
-    o: VisualAction.Reverse, a: VisualAction.NextKey, g: VisualAction.NextKey,
+    o: VisualAction.Reverse, a: VisualAction.NextKey, g: VisualAction.NextKey, z: VisualAction.NextKey,
     aw: VisualAction.LexicalWord, as: VisualAction.LexicalSentence,
         ap: VisualAction.LexicalParagraph, "a}": VisualAction.LexicalParagraph,
 

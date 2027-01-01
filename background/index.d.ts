@@ -310,6 +310,8 @@ declare namespace SettingsNS {
     localeEncoding: string;
     newTabUrl: string;
     pdfReader: boolean;
+    translationTarget: string;
+    translationReverse: string;
     nextPatterns: string;
     notifyUpdate: boolean;
     previousPatterns: string;

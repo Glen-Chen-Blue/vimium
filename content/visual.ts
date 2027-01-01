@@ -6,6 +6,7 @@
  * - @not_related_to_di: means it has no knowledge or influence on @di
  * - all others: need a correct @di, and will force @di to be correct on return
  */
+import { translate_ } from "./translate"
 import kDirTy = VisualModeNS.kDir
 import ForwardDir = VisualModeNS.ForwardDir
 import Mode = VisualModeNS.Mode
@@ -784,6 +785,11 @@ const ensureLine = (command1: number, s0: string): void => {
       currentPrefix = ""
       if (key > "s" && mode_ !== Mode.Caret) { retainSelection = 1 }
       "cm".includes(key[0]) ? deactivate() : yank(key < "b" ? kYank.NotExit : kYank.Exit)
+      return esc!(HandlerResult.Prevent)
+    }
+    if (currentPrefix === "z" && key === "t") {
+      currentPrefix = ""
+      translate_()
       return esc!(HandlerResult.Prevent)
     }
     const childAction = keyMap[currentPrefix + key],

@@ -1,4 +1,12 @@
 {
+  "translationMode": "Google Translate",
+  "translationClick": "Show icon on selection",
+  "translationAuto": "Translate on selection",
+  "translationManual": "Shortcuts and menu only",
+  "translationOff": "Off",
+  "translationTarget": "Translate into",
+  "translationReverse": "For Traditional Chinese",
+  "translationHint": "Translation sends text to Google. Automatic mode sends selections immediately.",
   "deviceTheme": "Appearance",
   "themeAuto": "Automatic",
   "themeDark": "Dark",

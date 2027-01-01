@@ -1,4 +1,12 @@
 {
+  "translationMode": "Google 翻譯",
+  "translationClick": "選取後顯示圖示，點擊翻譯",
+  "translationAuto": "選取後自動翻譯",
+  "translationManual": "僅使用快捷鍵和右鍵選單",
+  "translationOff": "關閉",
+  "translationTarget": "預設翻譯語言",
+  "translationReverse": "繁體中文反向翻譯",
+  "translationHint": "翻譯時會將文字傳送至 Google。自動模式會在選取後直接傳送。",
   "deviceTheme": "外觀",
   "themeAuto": "自動",
   "themeDark": "深色",

@@ -300,6 +300,7 @@ declare const enum kKeyLayout {
 }
 declare namespace SettingsNS {
   interface DirectlySyncedItems {
+    x: ["translationMode", string]
     /** hideHud */ h: ["hideHud", boolean]
     /** ignoreReadonly */ y: ["ignoreReadonly", string]
     /** keyLayout */ l: ["keyLayout", kKeyLayout]

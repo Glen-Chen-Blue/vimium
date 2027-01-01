@@ -20,6 +20,7 @@ import "./request_handlers"
 import "./tools"
 import { initTimers_, restoreTimers_ } from "./timers"
 import { initMediaSpeed_ } from "./media_speed"
+import "./translate"
 
 // MV3 must register wake-up listeners during the initial script evaluation.
 initTimers_()

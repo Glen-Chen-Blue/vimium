@@ -1,4 +1,5 @@
 {
+  "translateSelection": { "message": "使用 Google 翻譯選取文字" },
   "createTab_s": { "message": "打開新的分頁" },
   "goBack_s": { "message": "在歷史記錄中後退" },
   "goForward_s": { "message": "在歷史記錄中前進" },

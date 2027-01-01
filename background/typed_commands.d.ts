@@ -399,6 +399,8 @@ interface CmdNameIds {
   "Vomnibar.activateUrlInNewTab": kBgCmd.showVomnibar
   addBookmark: kBgCmd.addBookmark
   autoCopy: kFgCmd.autoOpen
+  translateSelection: kFgCmd.translate
+  translateInput: kFgCmd.translate
   autoOpen: kFgCmd.autoOpen
   blank: kBgCmd.blank
   captureTab: kBgCmd.captureTab

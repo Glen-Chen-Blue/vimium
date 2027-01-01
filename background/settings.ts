@@ -382,6 +382,9 @@ saladict@crimx.com`
     mouseReachable: true,
     /** mutable */ newTabUrl: "",
     pdfReader: true,
+    translationMode: "click",
+    translationTarget: "zh-TW",
+    translationReverse: "en",
     nextPatterns: "\u4e0b\u4e00\u5c01,\u4e0b\u9875,\u4e0b\u4e00\u9875,\u4e0b\u4e00\u7ae0,\u540e\u4e00\u9875\
 ,\u4e0b\u4e00\u5f20,next,more,newer,>,\u203a,\u2192,\xbb,\u226b,>>",
     notifyUpdate: true,
@@ -527,6 +530,7 @@ export const frontUpdateAllowed_: ReadonlyArray<keyof SettingsNS.FrontUpdateAllo
 ]
 
 export const valuesToLoad_ = {
+    translationMode: "x",
     __proto__: null as never,
     filterLinkHints: "f", hideHud: "h", ignoreReadonly: "y", keyLayout: "l", keyboard: "k", keyupTime: "u",
     linkHintCharacters: "c", linkHintNumbers: "n", mouseReachable: "e", passEsc: "p",

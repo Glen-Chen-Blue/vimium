@@ -17,6 +17,73 @@ function load(name, dependencies, globals = {}) {
 
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
+test('translation preserves segments, isolates private tabs and handles reverse direction and disabled mode', async () => {
+  const event = { addListener() {} }, calls = []
+  const settingsCache_ = { translationMode: 'click', translationTarget: 'zh-TW', translationReverse: 'en' }
+  let stored = {}
+  const session = { get: async () => structuredClone(stored), set: async data => { stored = structuredClone(data) } }
+  const browser_ = { storage: { session }, alarms: { onAlarm: event, create() {}, clear() {} },
+    runtime: { onMessage: event, onInstalled: event }, contextMenus: { onClicked: event } }
+  const worker = () => load('translate', { browser_, settingsCache_, updateHooks_: {} }, {
+    AbortSignal, AbortController, fetch: async (url, init) => {
+      assert.equal(init.credentials, 'omit')
+      const params = new URL(url).searchParams
+      assert.equal(init.method, 'POST')
+      assert.equal(params.has('q'), false)
+      const text = new URLSearchParams(init.body).get('q')
+      calls.push([text, params.get('sl'), params.get('tl')])
+      if (text === 'fail') return { ok: false, status: 429 }
+      const parts = text === 'a&b' ? [['甲'], ['乙']] : [[params.get('tl') === 'en' ? 'Hello' : text]]
+      return { ok: true, json: async () => [parts, null, 'en'] }
+    }
+  })
+  const { translateText_ } = worker()
+  for (const privateTab of [false, false, true, true]) assert.equal((await translateText_('a&b', privateTab)).text, '甲乙')
+  assert.equal(calls.length, 3)
+  const reverse = await translateText_('你好', false)
+  assert.equal(reverse.source, 'zh-TW')
+  assert.equal(reverse.text, 'Hello')
+  assert.deepEqual(calls.at(-1), ['你好', 'zh-TW', 'en'])
+  await assert.rejects(translateText_('fail', false), /HTTP 429/)
+  assert.equal(await translateText_('x'.repeat(5001), false), null)
+  settingsCache_.translationMode = 'off'
+  assert.equal(await translateText_('a&b', false), null)
+  assert.equal(calls.length, 6)
+  settingsCache_.translationMode = 'click'
+  await Promise.all([translateText_('請確認', false, '1'), translateText_('請確認', false, '2')])
+  assert.equal(calls.length, 7)
+  assert.deepEqual(calls.at(-1), ['請確認', 'zh-TW', 'en'])
+  await tick()
+  assert.equal((await worker().translateText_('請確認', false)).text, 'Hello')
+  assert.equal(calls.length, 7)
+  stored.vc_translation_cache.at(-1).expires = 0
+  await worker().translateText_('請確認', false)
+  assert.equal(calls.length, 8)
+})
+
+test('replacing a translation aborts only work with no remaining listeners', async () => {
+  const event = { addListener() {} }, requests = []
+  const browser_ = { storage: { session: { get: async () => ({}), set: async () => {} } }, alarms: { onAlarm: event, create() {} },
+    runtime: { onMessage: event, onInstalled: event }, contextMenus: { onClicked: event } }
+  const { translateText_ } = load('translate', { browser_, settingsCache_: { translationMode: 'click' }, updateHooks_: {} }, {
+    AbortSignal, AbortController, fetch: (_, { signal }) => new Promise((resolve, reject) => {
+      requests.push({ signal, resolve })
+      signal.addEventListener('abort', () => reject(signal.reason))
+    })
+  })
+  const first = translateText_('shared', false, 'a'), second = translateText_('shared', false, 'b')
+  await tick()
+  const next = translateText_('new', false, 'a')
+  assert.equal(requests[0].signal.aborted, false)
+  const last = translateText_('new', false, 'b')
+  assert.equal(requests[0].signal.aborted, true)
+  await Promise.all([assert.rejects(first, /abort/i), assert.rejects(second, /abort/i)])
+  assert.equal(requests.length, 2)
+  requests[1].resolve({ ok: true, json: async () => [[['新']], null, 'en'] })
+  assert.equal((await next).text, '新')
+  assert.equal((await last).text, '新')
+})
+
 test('settings export captures live values and visible defaults without losing masked or multiline text', async () => {
   const source = readFileSync('pages/options_ext.ts', 'utf8')
   const js = ts.transpile(source, { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 })
@@ -109,7 +176,7 @@ test('default bindings are unique, prefix-free and avoid retired and function ke
     'zH', 'zL', '[[', ']]', '<a-f>', '<a-p>', '<a-m>']) { assert.ok(!bindings.has(key), key) }
   for (const key of bindings.keys()) { assert.doesNotMatch(key, /[<-]f\d+>/i) }
   for (const [key, cmd] of Object.entries({ q: 'LinkHints.activateWithQueue', gp: 'togglePinTab', gm: 'toggleMuteTab',
-    R: 'reloadSameDomainTabs', gt: 'Vomnibar.activateTimers', gT: 'Vomnibar.activateActiveTimers' })) {
+    zt: 'translateSelection', zT: 'translateInput', R: 'reloadSameDomainTabs', gt: 'Vomnibar.activateTimers', gT: 'Vomnibar.activateActiveTimers' })) {
     assert.equal(bindings.get(key)?.command_, cmd)
   }
 })

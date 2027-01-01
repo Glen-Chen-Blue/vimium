@@ -204,6 +204,7 @@ export const bgSettings_ = {
     })
   },
   valuesToLoad_: {
+    translationMode: "x",
     __proto__: null as never,
     filterLinkHints: "f", hideHud: "h", ignoreReadonly: "y", keyLayout: "l", mouseReachable: "e",
     keyboard: "k", keyupTime: "u", linkHintCharacters: "c", linkHintNumbers: "n", passEsc: "p",

@@ -322,6 +322,7 @@ const compactGroups_: {
     ["c_reload", ["reload", "reloadSameDomainTabs"]],
     "speedTitle",
     ["c_speed", ["decreaseVideoSpeed", "increaseVideoSpeed", "resetVideoSpeed"]],
+    ["c_translate", ["translateSelection", "translateInput"]],
     "timersTitle",
     ["c_omniTimers", ["Vomnibar.activateTimers", "Vomnibar.activateActiveTimers"]]
   ]
